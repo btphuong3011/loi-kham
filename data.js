@@ -159,7 +159,12 @@
     }
     return false;
   }
-  function readOrders(raw) { const t = plain(raw); return Object.keys(KEYS).filter(k => KEYS[k].some(w => near(t, w))); }
+  // Xét nghiệm nước tiểu không lấy máu: bỏ các dòng đó trước khi tìm chỉ định lấy máu
+  const urine = s => /\bnieu\b|nuoc tieu/.test(s) && !/\bmau\b/.test(s);
+  function readOrders(raw) {
+    const all = plain(raw), noUrine = plain(String(raw).split('\n').filter(l => !urine(plain(l))).join('\n'));
+    return Object.keys(KEYS).filter(k => KEYS[k].some(w => near(k === 'blood' ? noUrine : all, w)));
+  }
 
   root.LK = { SPEED, PLACES, EDGES, ADJ, SERVICES, ROOMS, CLOSABLE, route, turnOf, dir, plain, readOrders };
   if (typeof module !== 'undefined') module.exports = root.LK;

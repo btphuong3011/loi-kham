@@ -14,7 +14,7 @@ Nguyên mẫu web đưa người bệnh ngoại trú tới đúng phòng theo t�
 | Phần | Nội dung |
 | --- | --- |
 | Người bệnh | Bốn mục: Chỉ đường, Bản đồ, Lịch khám, Trợ giúp. Mỗi màn hình một việc và một nút chính. Có chữ to, đọc to, tránh bậc thềm, tìm phòng bằng chữ hoặc giọng nói |
-| Phiếu chỉ định | Chụp phiếu, ứng dụng nhận ra dịch vụ và thêm vào lịch khám sau khi người bệnh xác nhận. Ảnh được xử lý ngay trong trình duyệt. Thử ngày 16/12/2026 trên 100 ảnh phiếu in máy do nhóm tạo (rõ, nghiêng, xéo, thiếu sáng, mờ): 96 ảnh đọc đúng hoàn toàn, 4 ảnh sai đều là ảnh mờ. Chưa thử với phiếu thật và chưa đọc được chữ viết tay |
+| Phiếu chỉ định | Chụp phiếu, ứng dụng nhận ra dịch vụ và thêm vào lịch khám sau khi người bệnh xác nhận. Ảnh được xử lý ngay trong trình duyệt. Thử ngày 16/12/2026 trên 100 ảnh phiếu in máy do nhóm tạo (rõ, nghiêng, xéo, thiếu sáng, mờ): 96 ảnh đọc đúng hoàn toàn, 4 ảnh sai đều là ảnh mờ. Thêm 40 ảnh có dịch vụ ngoài danh sách: không ảnh nào bị nhận nhầm. Chưa thử với phiếu thật và chưa đọc được chữ viết tay |
 | Bệnh viện | Dời phòng, đóng lối đi, điểm hay lạc, hỗ trợ người bệnh, in mã QR. Đổi phòng không phải in lại mã |
 | Bản đồ thật | Khuôn viên Bệnh viện Thống Nhất và Bệnh viện Chợ Rẫy dựng từ OpenStreetMap, đối chiếu ảnh vệ tinh |
 | Tiêu chuẩn | Đối chiếu với tiêu chuẩn 1.1.1 của TCCS 01:2026/BYT, ước tính thời gian chỉ đường mỗi ngày |
