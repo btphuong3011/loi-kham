@@ -1,39 +1,51 @@
 # Lối Khám
 
-Nguyên mẫu web giúp người bệnh ngoại trú biết bước khám tiếp theo và tìm đường đến đúng phòng.
+https://btphuong3011.github.io/loi-kham/
 
-- **Quét mã trên phiếu số thứ tự** để thấy cả hành trình khám và **bước tiếp theo** (đóng tiền, phòng khám, xét nghiệm, nhận thuốc), kèm hình minh họa và những thứ cần mang theo.
-- **Quét mã QR “Bạn đang ở đây”** dán tại các ngã rẽ để được chỉ đường từng bước, không cần GPS, thiết bị phát sóng hay cài ứng dụng.
-- Chế độ **chữ to** và **đọc to** cho người cao tuổi; nút **Nhờ hỗ trợ** hiện mã để bảo vệ hoặc nhân viên Công tác xã hội tra cứu.
-- **Màn hình cho bảo vệ và Phòng Công tác xã hội** minh họa cách tra cứu bước hiện tại, xem mốc quét gần nhất và gửi chỉ dẫn trong cùng phiên mô phỏng.
-- **Nhật ký quét mã** hiển thị thời gian tìm đường giả lập theo từng chặng.
+Nguyên mẫu web đưa người bệnh ngoại trú tới đúng phòng theo từng bước khám. Người bệnh quét mã QR dán tại ngã rẽ, điện thoại chỉ chặng đường tiếp theo từ đúng chỗ đang đứng. Không cài ứng dụng, không GPS, không lắp thiết bị phát sóng.
 
-[Mở nguyên mẫu](https://btphuong3011.github.io/loi-kham/) · [Xem tuyến thí điểm đề xuất](https://btphuong3011.github.io/loi-kham/#tuyen-thi-diem)
+## Xem nhanh
 
-Bấm **“Chạy kịch bản mẫu”** để xem hành trình, kể cả bước chọn theo phiếu chỉ định sau khám. Có thể bấm các ô QR màu vàng để quét thử hoặc mở **“Điểm cần hỗ trợ”** để xem các tín hiệu trên bản đồ.
+- Trên máy tính, bấm **Chạy tự động** để xem trọn một buổi khám. Phím mũi tên phải và trái để đi từng bước.
+- Trên điện thoại, mở đường dẫn ở trên hoặc bấm **Mở trên điện thoại** rồi quét mã. Màn hình máy tính hiện vị trí của điện thoại đang thử.
+
+## Có gì trong nguyên mẫu
+
+| Phần | Nội dung |
+| --- | --- |
+| Mô phỏng buổi khám | Quét phiếu, chỉ từng chặng, chỉ lại khi đi nhầm, tránh bậc thềm, chữ to, đọc to, tìm nơi cần đến bằng chữ hoặc giọng nói |
+| Đọc phiếu chỉ định | Chụp phiếu, ứng dụng nhận ra dịch vụ và thêm vào hành trình sau khi người bệnh xác nhận. Ảnh được xử lý ngay trong trình duyệt |
+| Bệnh viện cập nhật | Dời phòng hoặc tạm đóng lối đi, mọi lộ trình tự tính lại, không phải in lại mã QR |
+| Bản đồ thật | Khuôn viên Bệnh viện Thống Nhất và Bệnh viện Chợ Rẫy dựng từ OpenStreetMap |
+| Tiêu chuẩn và lợi ích | Đối chiếu với tiêu chuẩn 1.1.1 của TCCS 01:2026/BYT, ước tính thời gian chỉ đường mỗi ngày |
+| Phiếu hành trình giấy | Dành cho người không dùng điện thoại |
 
 ## Tuyến thí điểm đề xuất
 
-Nhóm đề xuất đánh giá một tuyến từ quầy tiếp nhận đến phòng khám đầu tiên, sau khi người bệnh hoàn tất thủ tục tiếp nhận. Ca mô phỏng trên trang minh họa tuyến đến phòng 205. Khi có bệnh viện phối hợp, nhóm sẽ thống nhất tuyến, diễn tập và so sánh chỉ dẫn hiện hành với chỉ dẫn có thêm Lối Khám trên cùng tuyến, trong các khung giờ tương đương.
+Một tuyến từ quầy tiếp nhận tới phòng khám đầu tiên, trong một buổi. Nhóm so sánh cách chỉ dẫn hiện có với cách có thêm Lối Khám trên cùng tuyến và cùng khung giờ. Chỉ số chính là thời gian từ lúc rời quầy tới đúng cửa phòng. Chỉ số phụ là số lượt hỏi đường và tỷ lệ tới đúng phòng ngay lần đầu.
 
-Chỉ số chính là thời gian tìm đường từ lúc rời quầy đến đúng cửa phòng. Nhóm ghi riêng khoảng chờ. Chỉ số bổ sung gồm số lượt hỏi đường trên mỗi người và tỷ lệ đến đúng phòng ngay lần đầu.
+## Dữ liệu và quyền riêng tư
 
-## Lưu ý
+- Bệnh viện mẫu, phiếu khám và nhật ký là dữ liệu giả lập. Nguyên mẫu không nối với hệ thống thông tin bệnh viện.
+- Hai khuôn viên thật lấy từ dữ liệu © OpenStreetMap contributors (ODbL) ngày 16/12/2026. Các bệnh viện chưa tham gia và chưa xác nhận sơ đồ. Không dùng để đi thật.
+- Khi nối điện thoại với màn hình trình chiếu, điện thoại chỉ gửi mã vị trí và một số ngẫu nhiên qua [ntfy.sh](https://ntfy.sh).
+- Không dùng khi cấp cứu. Hãy đến Khoa Cấp cứu hoặc gọi **115**.
 
-- Bệnh viện, bản đồ, phiếu khám và mọi số liệu trong nguyên mẫu đều là giả lập.
-- Nguyên mẫu không kết nối hệ thống thông tin của bệnh viện và không thu thập dữ liệu sức khỏe.
-- Không dùng trong cấp cứu. Khi cấp cứu, hãy đến Khoa Cấp cứu hoặc gọi **115**.
+## Mã nguồn
 
-## Chạy trên máy
+| Tệp | Nội dung |
+| --- | --- |
+| `data.js` | Bệnh viện mẫu, thuật toán tìm đường, tách dịch vụ từ phiếu chỉ định |
+| `app.js`, `style.css` | Giao diện |
+| `campus.js` | Dữ liệu hai khuôn viên thật |
+| `tools/dung-ban-do.py` | Dựng khuôn viên một bệnh viện bất kỳ từ dữ liệu OpenStreetMap |
+| `test/routing.test.js` | Kiểm thử 306 lộ trình, gồm lộ trình tránh bậc thềm và khi thang máy tạm đóng |
 
-Mở `index.html` bằng trình duyệt; không cần cài đặt hay máy chủ.
+Chạy kiểm thử: `node test/routing.test.js`. Chạy trên máy: `python -m http.server` rồi mở `http://localhost:8000`.
 
-## Cập nhật sau vòng sơ khảo (từ 22/11/2026)
+Thư viện: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0).
 
-Bản nộp kèm hồ sơ được lưu ở mốc [`ban-nop-ho-so`](https://github.com/btphuong3011/loi-kham/tree/ban-nop-ho-so) (commit 29f22cb). Trang chính hiện có thêm:
+## Các mốc
 
-- **Bác sĩ cho làm gì tiếp?** Giai đoạn 1 chưa kết nối hệ thống bệnh viện, nên hành trình chỉ biết trước các bước tới phòng khám. Khám xong, người bệnh hoặc nhân viên chọn đúng mục trên phiếu chỉ định giấy (đo điện tim, lấy máu, siêu âm – X-quang) hoặc đơn thuốc; ứng dụng tự thêm các bước và chỉ đường. Ứng dụng chỉ cần biết phòng nào, không cần biết bệnh gì.
-- **Phiếu hành trình in giấy** cho người không dùng điện thoại: bảo vệ hoặc quầy hỗ trợ bấm *In phiếu hành trình giấy*; phiếu A4 có sơ đồ lộ trình, các bước, khu, tầng, màu vạch sơn, ô đánh dấu đã xong và các lựa chọn sau khám.
-- **Bản đồ điểm cần hỗ trợ** tổng hợp lượt quét lặp, đi lệch tuyến hoặc yêu cầu hỗ trợ. Nhân viên có thể dùng các tín hiệu này để chọn vị trí cần kiểm tra biển chỉ dẫn.
-
-Dữ liệu trên bản đồ gồm số liệu mẫu và các lượt thử trên trang. Đường dẫn `/v2/` tự chuyển về trang chính.
+- [`ban-nop-ho-so`](https://github.com/btphuong3011/loi-kham/tree/ban-nop-ho-so): bản nộp kèm hồ sơ.
+- [`ban-top-30`](https://github.com/btphuong3011/loi-kham/tree/ban-top-30): bản dùng ở vòng phỏng vấn.
