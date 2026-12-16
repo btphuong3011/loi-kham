@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const { PLACES, SERVICES, ROOMS, CLOSABLE, route, turnOf, dir, plain, readOrders, SPEED } = LK;
+const { PLACES, SERVICES, ROOMS, CLOSABLE, SPEED, route, turnOf, dir, plain, readOrders } = LK;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,8 +16,8 @@ const STAGE = 'q7m2x9t4k8v3n6w1'; // phòng trình diễn chung, tên ngẫu nhi
 /* ---------- Trạng thái ---------- */
 const cfg = { place: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, v.place])), closed: [], last: null, history: [] };
 const fresh = () => ({
-  view: 'home', loc: null, t: 7 * 3600 + 30 * 60, i: 1, off: false, goal: null, news: null, picks: [], ocr: null,
-  steps: [{ svc: 'intake', label: 'Tiếp nhận' }, { svc: 'exam', label: 'Khám Nội tim mạch' }, { svc: 'cashier', label: 'Thanh toán' }, { svc: 'pharmacy', label: 'Nhận thuốc BHYT' }],
+  view: 'home', loc: null, t: 7 * 3600 + 30 * 60, i: 1, off: false, goal: null, news: null, picks: [], hand: false, ocr: null, fl: 0, first: false,
+  steps: [{ svc: 'intake', label: 'Tiếp nhận' }, { svc: 'exam', label: 'Khám Nội tim mạch' }, { svc: 'cashier', label: 'Thanh toán' }, { svc: 'pharmacy', label: 'Nhận thuốc' }],
   started: false, ordered: false, log: [], sig: {}, reports: [], large: false, speak: false, wheel: false
 });
 let S = fresh();
@@ -27,65 +27,90 @@ const goal = () => S.goal || (S.started && step() ? { place: cfg.place[step().sv
 const way = () => { const g = goal(); return g && S.loc ? route(S.loc, g.place, { wheel: S.wheel, blocked: cfg.closed }) : null; };
 const hm = t => `${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}`;
 const mins = s => s < 45 ? 'chưa tới 1 phút' : `khoảng ${Math.max(1, Math.round(s / 60))} phút`;
-const fl = p => PLACES[p].floor === 1 ? 'Tầng trệt' : 'Tầng 2';
 const low = s => /^(Phòng|Quầy|Lối|Ngã|Thang|Hành|Cổng|Sảnh)/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
 const log = (text, kind = '') => { S.log.unshift({ t: S.t, text, kind }); };
 const signal = id => { if (id) S.sig[id] = (S.sig[id] || 0) + 1; };
 
+/* ---------- Câu ngắn cho màn hình; câu đầy đủ dùng khi đọc to và trên phiếu giấy ---------- */
+const SHORT = { gate: 'cổng chính', lobby: 'giữa sảnh', intake: 'quầy tiếp nhận', help: 'quầy hỗ trợ', cashier: 'quầy thu ngân', junction: 'ngã ba', liftB1: 'thang máy', labC: 'khu C', pharmD: 'khu D', pharmacy: 'quầy thuốc', liftB2: 'thang máy', hallB2: 'hành lang B2' };
+const nm = id => SHORT[id] || low(PLACES[id].name), Nm = id => nm(id).charAt(0).toUpperCase() + nm(id).slice(1);
+const GO = { straight: 'Đi thẳng', left: 'Rẽ trái', right: 'Rẽ phải', back: 'Quay lại' };
+const SIDE = { straight: 'phía trước', left: 'bên trái', right: 'bên phải', back: 'phía sau' };
+const up = l => PLACES[l.to].floor === 2 ? 'lên tầng 2' : 'xuống tầng trệt';
+const brief = l => l.lift ? `Đi thang máy ${up(l)}` : l.stairs ? `Đi thang bộ ${up(l)}`
+  : l.side ? (l.go === 'straight' ? `${Nm(l.to)} ở ${SIDE[l.side]}` : `${GO[l.go]}, ${nm(l.to)} ${SIDE[l.side]}`) : `${GO[l.go]}, tới ${nm(l.to)}`;
+const reached = l => l.lift || l.stairs ? `Tôi đã ${up(l)}` : `Tôi đã tới ${nm(l.to)}`;
+const where = id => `Khu ${PLACES[id].zone}, ${PLACES[id].floor === 1 ? 'tầng trệt' : 'tầng 2'}`;
+
 /* ---------- Hình vẽ ---------- */
-const ICON = {
-  straight: '<path d="M22 37V9M11 19L22 8l11 11"/>',
-  left: '<path d="M32 37V23a6 6 0 0 0-6-6H9M18 7L8 17l10 10"/>',
-  right: '<path d="M12 37V23a6 6 0 0 1 6-6h17M26 7l10 10-10 10"/>',
-  back: '<path d="M13 37V17a8 8 0 0 1 16 0v14M20 23l9 9 9-9"/>',
-  lift: '<rect x="9" y="6" width="26" height="32" rx="3"/><path d="M16 19l6-6 6 6M16 26l6 6 6-6"/>',
-  stairs: '<path d="M6 36h9v-8h8v-8h8v-8h8"/>'
+const ico = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  large: ico('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'), speak: ico('<path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
+  next: ico('<path d="M5 12h14M12 5l7 7-7 7"/>', 2.5), prev: ico('<path d="M19 12H5M12 19l-7-7 7-7"/>'), ok: ico('<path d="M5 12.5l5 5L19 7"/>', 3),
+  door: ico('<path d="M13 4H7a2 2 0 0 0-2 2v14h14V6a2 2 0 0 0-2-2h-4M3 20h18"/><circle cx="15" cy="12" r="1"/>'), qr: ico('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/>'),
+  dir: ico('<path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>', 1.8), map: ico('<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>', 1.8), cal: ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>', 1.8),
+  help: ico('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7M12 17.5v.01"/>', 1.8),
+  staff: ico('<circle cx="12" cy="7" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>'), lost: ico('<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2"/>'), find: ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
+  wheel: ico('<circle cx="10" cy="16" r="5"/><circle cx="10" cy="4" r="1.5"/><path d="M10 7v5h5l3 6h2M10 9h4"/>'), warn: ico('<path d="M12 3l10 18H2zM12 10v4M12 17.5v.01"/>'), paper: ico('<path d="M6 3h9l4 4v14H6zM9 9h6M9 13h6M9 17h4"/>'),
+  swap: ico('<path d="M4 8h15l-4-4M20 16H5l4 4"/>'), block: ico('<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>'), heat: ico('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/>'),
+  play: ico('<path d="M7 4l13 8-13 8z"/>'), pause: ico('<path d="M8 5v14M16 5v14"/>', 3), redo: ico('<path d="M4 4v6h6M4.5 10a8 8 0 1 1-.5 5"/>'), hos: ico('<path d="M4 21V5h16v16M2 21h20M12 8v6M9 11h6M10 21v-4h4v4"/>'),
+  law: ico('<path d="M8 12l3 3 9-9"/><path d="M20 12v8H4V4h11"/>'), mic: ico('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'), phone: ico('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'), x: ico('<path d="M6 6l12 12M18 6L6 18"/>')
 };
-const icon = t => `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[t] || ICON.straight}</svg>`;
-const LOGO = '<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="11" fill="#1c4f7a"/><path d="M12 32V20l10-8 10 8v12" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/><circle cx="22" cy="21" r="3" fill="#f2b632"/></svg>';
+const ART = {
+  left: '<path class="draw" d="M116 136V64q0-20-20-20H36"/><path class="draw" d="M64 18L36 44l28 26"/>',
+  right: '<path class="draw" d="M44 136V64q0-20 20-20h60"/><path class="draw" d="M96 18l28 26-28 26"/>',
+  straight: '<path class="draw" d="M80 140V30"/><path class="draw" d="M46 60l34-34 34 34"/>',
+  back: '<path class="draw" d="M48 138V62a30 30 0 0 1 60 0v52"/><path class="draw" d="M80 90l28 28 28-28"/>',
+  lift: '<rect class="thin" x="26" y="14" width="108" height="132" rx="18"/><path class="draw" d="M80 114V50M56 72l24-24 24 24"/>',
+  down: '<rect class="thin" x="26" y="14" width="108" height="132" rx="18"/><path class="draw" d="M80 46v64M56 88l24 24 24-24"/>',
+  stairs: '<path class="draw" d="M18 134h34v-34h34V66h34V32h24"/>', ok: '<path class="draw" d="M34 84l32 32 62-70"/>',
+  ticket: '<path class="thin" d="M14 44V24a10 10 0 0 1 10-10h20M116 14h20a10 10 0 0 1 10 10v20M146 116v20a10 10 0 0 1-10 10h-20M44 146H24a10 10 0 0 1-10-10v-20M48 48h24v24H48zM90 48h24v24H90zM48 90h24v24H48zM92 92h4M112 112h4M112 92h.1M92 112h.1"/>',
+  slip: '<path class="thin" d="M36 14h62l28 28v104H36zM60 66h42M60 92h42M60 118h22"/>',
+  staff: '<circle class="thin" cx="80" cy="48" r="28"/><path class="thin" d="M24 142v-6a36 36 0 0 1 36-36h40a36 36 0 0 1 36 36v6"/>',
+  press: '<rect class="thin" x="10" y="48" width="140" height="64" rx="18" style="fill:#ffe600"/><path class="thin" d="M58 80l14 14 28-30"/>'
+};
+const art = (k, cls = '') => `<div class="arrow-panel ${cls}"><svg class="big" viewBox="0 0 160 160" aria-hidden="true">${ART[k]}</svg></div>`;
+const artOf = l => l.lift ? (PLACES[l.to].floor === 2 ? 'lift' : 'down') : l.stairs ? 'stairs' : l.turn;
+const mark = k => `<svg viewBox="0 0 160 160" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[k].replace(/class="draw"/g, '')}</svg>`;
 const QRD = 'M6 6h5v5H6zM15 6h5v5h-5zM6 15h5v5H6zM15 15h2v2h-2zM18 18h2v2h-2z';
-const QRI = `<svg class="qr" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="#f2b632"/><path d="${QRD}" fill="#2b2100"/></svg>`;
-const TICKI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l5 5L19 7"/></svg>';
-const MICI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 function qrSVG(text) {
   const q = qrcode(0, 'M'); q.addData(text); q.make();
   const n = q.getModuleCount(); let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 3} ${r + 3}h1v1h-1z`;
-  return `<svg viewBox="0 0 ${n + 6} ${n + 6}" shape-rendering="crispEdges" role="img" aria-label="Mã QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#0b2239"/></svg>`;
+  return `<svg viewBox="0 0 ${n + 6} ${n + 6}" shape-rendering="crispEdges" role="img" aria-label="Mã QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#1d2351"/></svg>`;
 }
 const qrLink = (place, room) => `${SITE}?tai=${place}${room ? '&p=' + (room === STAGE ? '1' : room) : ''}`;
 
-// Nhãn mã QR trên bản đồ: chữ, lệch x, lệch y, căn lề
-const QLAB = {
-  gate: ['Cổng chính', 24, 5, 'start'], lobby: ['Giữa sảnh', -24, 36, 'end'], cashier: ['Thu ngân 5–8', 0, 38, 'middle'], junction: ['Ngã ba hành lang', 0, -24, 'middle'],
-  liftB1: ['Thang máy', 0, 40, 'middle'], labC: ['Lối vào khu C', 24, 38, 'start'], pharmD: ['Lối vào khu D', 10, 38, 'middle'], liftB2: ['Thang máy', 0, 38, 'middle'], hallB2: ['Hành lang B2', 0, 38, 'middle']
+/* ---------- Sơ đồ bệnh viện mẫu ---------- */
+const QLAB = { // nhãn mã QR: chữ, lệch x, lệch y, căn lề
+  gate: ['Cổng chính', 24, 6, 'start'], lobby: ['Giữa sảnh', -24, 36, 'end'], cashier: ['Thu ngân', 0, 38, 'middle'], junction: ['Ngã ba', 0, -24, 'middle'],
+  liftB1: ['Thang máy', 0, 40, 'middle'], labC: ['Khu C', 24, 38, 'start'], pharmD: ['Khu D', 10, 38, 'middle'], liftB2: ['Thang máy', 0, 38, 'middle'], hallB2: ['Hành lang B2', 0, 38, 'middle']
 };
-const two = s => { const w = s.split(' '); if (w.length < 3) return [s]; const c = Math.ceil(w.length / 2); return [w.slice(0, c).join(' '), w.slice(c).join(' ')]; };
+const halves = s => { const w = s.split(' '); if (w.length < 3) return [s]; const c = Math.ceil(w.length / 2); return [w.slice(0, c).join(' '), w.slice(c).join(' ')]; };
 function baseMap() {
-  const box = (x, y, w, h, z, t, tx, ty) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${ZONE[z]}16" stroke="${ZONE[z]}" stroke-opacity=".45" stroke-width="1.5"/><text x="${tx}" y="${ty}" font-size="17" font-weight="800" fill="${ZONE[z]}">${t}</text>`;
-  const cross = (x, y) => `<g transform="translate(${x} ${y})"><circle r="13" fill="#b5470f" stroke="#fff" stroke-width="2"/><path d="M-5-5l10 10M5-5L-5 5" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>`;
-  const desk = (x, y, w, t, z) => `<rect x="${x - w / 2}" y="${y - 15}" width="${w}" height="30" rx="7" fill="${z}"/><text x="${x}" y="${y + 5}" font-size="14.5" font-weight="700" fill="#fff" text-anchor="middle">${t}</text>`;
-  let s = `<rect width="1180" height="530" fill="#eef3f7"/>
-  <rect x="40" y="24" width="622" height="500" rx="16" fill="#fff" stroke="#cbd8e2" stroke-width="2"/><rect x="684" y="24" width="490" height="268" rx="16" fill="#fff" stroke="#cbd8e2" stroke-width="2"/>
-  <text x="56" y="51" font-size="17" font-weight="800" fill="#0b2239">Tầng trệt</text><text x="700" y="51" font-size="17" font-weight="800" fill="#0b2239">Tầng 2, khu B</text>
-  ${box(56, 168, 150, 106, 'B', 'Khu B', 66, 189)}${box(404, 64, 244, 192, 'C', 'Khu C', 586, 247)}${box(100, 330, 368, 158, 'A', 'Sảnh A', 112, 478)}${box(492, 298, 156, 190, 'D', 'Khu D', 586, 478)}${box(694, 64, 470, 214, 'B', '', 0, 0)}
-  <g stroke="#e0e8ee" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M130 215H600M300 215V505M165 410H590V360M235 410V365M735 215H1125M462 215V165M566 215V165M810 215V165M910 215V165M1010 215V165M1110 215V165"/><path d="M420 215V275H540V410" stroke-width="20"/></g>
-  <g stroke-width="5" fill="none" stroke-linecap="round" opacity=".75"><path d="M290 228H148" stroke="${ZONE.B}"/><path d="M314 228H402" stroke="${ZONE.C}"/><path d="M432 423H520" stroke="${ZONE.D}"/></g>
-  <path d="M472 398v24M480 398v24M488 398v24" stroke="#8fa1b0" stroke-width="2.5"/>`;
+  const box = (x, y, w, h, z, t, tx, ty) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${ZONE[z]}14"/><text x="${tx}" y="${ty}" font-size="19" font-weight="700" fill="${ZONE[z]}">${t}</text>`;
+  const cross = (x, y) => `<g transform="translate(${x} ${y})"><circle r="15" fill="#1d2351" stroke="#fff" stroke-width="3"/><path d="M-5-5l10 10M5-5L-5 5" stroke="#ffe600" stroke-width="3.5" stroke-linecap="round"/></g>`;
+  const desk = (x, y, w, t, z) => `<rect x="${x - w / 2}" y="${y - 16}" width="${w}" height="32" rx="10" fill="${z}"/><text x="${x}" y="${y + 6}" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">${t}</text>`;
+  let s = `<rect width="1200" height="560" fill="#f7f7fb"/>
+  <rect x="40" y="24" width="622" height="500" rx="22" fill="#fff"/><rect x="684" y="24" width="490" height="268" rx="22" fill="#fff"/>
+  <text x="58" y="53" font-size="20" font-weight="700" fill="#1d2351">Tầng trệt</text><text x="702" y="53" font-size="20" font-weight="700" fill="#1d2351">Tầng 2</text>
+  ${box(56, 168, 150, 106, 'B', 'Khu B', 68, 192)}${box(404, 64, 244, 192, 'C', 'Khu C', 584, 246)}${box(100, 330, 368, 158, 'A', 'Sảnh A', 114, 476)}${box(492, 298, 156, 190, 'D', 'Khu D', 584, 476)}${box(694, 64, 470, 214, 'B', '', 0, 0)}
+  <g stroke="#e3e4ee" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M130 215H600M300 215V505M165 410H590V360M235 410V365M735 215H1125M462 215V165M566 215V165M810 215V165M910 215V165M1010 215V165M1110 215V165"/><path d="M420 215V275H540V410" stroke-width="20"/></g>
+  <path d="M472 398v24M480 398v24M488 398v24" stroke="#5b6082" stroke-width="2.5"/>`;
   for (const id of ROOMS) {
     const p = PLACES[id], sv = Object.keys(cfg.place).filter(k => cfg.place[k] === id), z = ZONE[p.zone];
-    const lines = sv.length ? (sv.length > 1 ? sv.map(k => SERVICES[k].map) : two(SERVICES[sv[0]].map)) : ['Trống'];
-    const y0 = lines.length === 1 ? 141 : lines.length === 2 ? 132 : 125;
-    s += `<rect x="${p.x - 46}" y="72" width="92" height="94" rx="8" fill="#fff" stroke="${z}" stroke-width="2"/><path d="M${p.x - 46} 102V80a8 8 0 0 1 8-8h76a8 8 0 0 1 8 8v22z" fill="${z}"/><text x="${p.x}" y="94" font-size="19" font-weight="800" fill="#fff" text-anchor="middle">${p.short}</text>${lines.slice(0, 3).map((l, i) => `<text x="${p.x}" y="${y0 + i * 17}" font-size="${l.length > 11 ? 11.5 : 14.5}" font-weight="600" fill="${sv.length ? '#0f2133' : '#8fa1b0'}" text-anchor="middle">${l}</text>`).join('')}<path d="M${p.x - 12} 166h24" stroke="#e0e8ee" stroke-width="5"/>`;
+    const lines = sv.length ? (sv.length > 1 ? sv.map(k => SERVICES[k].map) : halves(SERVICES[sv[0]].map)) : ['Trống'], y0 = lines.length === 1 ? 141 : lines.length === 2 ? 132 : 125;
+    s += `<rect x="${p.x - 47}" y="72" width="94" height="94" rx="12" fill="#fff" stroke="${z}" stroke-width="2"/><path d="M${p.x - 47} 104V84a12 12 0 0 1 12-12h70a12 12 0 0 1 12 12v20z" fill="${z}"/><text x="${p.x}" y="96" font-size="21" font-weight="700" fill="#fff" text-anchor="middle">${p.short}</text>${lines.slice(0, 3).map((l, i) => `<text x="${p.x}" y="${y0 + i * 18}" font-size="${l.length > 11 ? 12.5 : 15.5}" fill="${sv.length ? '#1d2351' : '#62657a'}" text-anchor="middle">${l}</text>`).join('')}<path d="M${p.x - 12} 166h24" stroke="#e3e4ee" stroke-width="5"/>`;
   }
-  s += desk(160, 378, 96, 'Tiếp nhận', ZONE.A) + desk(240, 347, 108, 'Quầy hỗ trợ', '#b5470f') + desk(590, 336, 104, 'Quầy thuốc', ZONE.D);
-  if (cfg.closed.includes('lift')) s += cross(160, 190) + cross(765, 190);
+  s += desk(160, 378, 96, 'Tiếp nhận', ZONE.A) + desk(246, 347, 80, 'Hỗ trợ', '#5b6082') + desk(590, 336, 96, 'Quầy thuốc', ZONE.D);
+  if (cfg.closed.includes('lift')) s += cross(160, 186) + cross(765, 186);
   if (cfg.closed.includes('side')) s += cross(480, 380);
   return s;
 }
-const marks = () => QRS.map(id => {
-  const p = PLACES[id], [t, dx, dy, a] = QLAB[id];
-  return `<g class="qm" data-act="scan" data-id="${id}" role="button" tabindex="0" aria-label="Quét mã tại ${p.name}"><circle cx="${p.x}" cy="${p.y}" r="24" fill="transparent"/><rect class="qb" x="${p.x - 14}" y="${p.y - 14}" width="28" height="28" rx="7" fill="#f2b632" stroke="#fff" stroke-width="2"/><path transform="translate(${p.x - 13} ${p.y - 13})" d="${QRD}" fill="#2b2100"/><text x="${p.x + dx}" y="${p.y + dy}" text-anchor="${a}" font-size="15" font-weight="700" fill="#0f2133" stroke="#fff" stroke-width="4" paint-order="stroke">${t}</text></g>`;
+// Đang có đường đi thì chỉ ghi tên các mã nằm trên đường đó
+const marks = (r, still) => QRS.map(id => {
+  const p = PLACES[id], [t, dx, dy, a] = QLAB[id], on = !r || r.nodes.includes(id);
+  return `<g class="qm${on ? '' : ' dim'}"${still ? '' : ` data-act="scan" data-id="${id}" role="button" tabindex="0" aria-label="Quét mã tại ${nm(id)}"`}><circle cx="${p.x}" cy="${p.y}" r="26" fill="transparent"/><rect class="qb" x="${p.x - 15}" y="${p.y - 15}" width="30" height="30" rx="9" fill="#ffe600" stroke="#1d2351" stroke-width="2"/><path transform="translate(${p.x - 13} ${p.y - 13})" d="${QRD}" fill="#1d2351"/>${on ? `<text x="${p.x + dx}" y="${p.y + dy}" text-anchor="${a}" font-size="17" font-weight="700" fill="#1d2351" stroke="#fff" stroke-width="5" paint-order="stroke">${t}</text>` : ''}</g>`;
 }).join('');
 function wayMap(r) {
   if (!r || !r.legs.length) return '';
@@ -93,76 +118,82 @@ function wayMap(r) {
   r.legs.slice().reverse().forEach(l => {
     if (l.lift || l.stairs) return;
     const d = 'M' + l.pts.map((p, i) => PLACES[i ? l.to : l.from].room && p[1] === 125 ? [p[0], i ? 214 : 187] : p).map(p => p.join(' ')).join('L'), act = l === r.legs[0];
-    s += `<path d="${d}" fill="none" stroke="#1c4f7a" stroke-width="${act ? 11 : 8}" stroke-linecap="round" stroke-linejoin="round" opacity="${act ? 1 : .45}"/>`;
-    if (act) s += `<path class="flow" d="${d}" fill="none" stroke="#f2b632" stroke-width="5" stroke-linecap="round"/>`;
+    s += `<path d="${d}" fill="none" stroke="#1d2351" stroke-width="${act ? 13 : 9}" stroke-linecap="round" stroke-linejoin="round" opacity="${act ? 1 : .35}"/>`;
+    if (act) s += `<path class="flow" d="${d}" fill="none" stroke="#ffe600" stroke-width="6" stroke-linecap="round"/>`;
   });
   const g = PLACES[r.to];
-  return s + `<g transform="translate(${g.x} ${g.y + (g.room ? 92 : 0)})"><path d="M0 0C-5-12-17-19-17-32a17 17 0 1 1 34 0C17-19 5-12 0 0z" fill="#f2b632" stroke="#0b2239" stroke-width="2.5"/><circle cy="-32" r="6.5" fill="#0b2239"/></g>`;
+  return s + `<g transform="translate(${g.x} ${g.y + (g.room ? 92 : 0)})"><path d="M0 0C-6-14-20-22-20-38a20 20 0 1 1 40 0C20-22 6-14 0 0z" fill="#ffe600" stroke="#1d2351" stroke-width="3"/><circle cy="-38" r="7" fill="#1d2351"/></g>`;
 }
-const you = id => { if (!id) return ''; const p = PLACES[id], y = p.room ? p.y + 62 : p.y; return `<circle class="pulse" cx="${p.x}" cy="${y}" r="17" fill="#1c4f7a"/><circle cx="${p.x}" cy="${y}" r="11" fill="#1c4f7a" stroke="#fff" stroke-width="3.5"/>`; };
+const you = id => { if (!id) return ''; const p = PLACES[id], y = p.room ? p.y + 62 : p.y; return `<circle class="pulse" cx="${p.x}" cy="${y}" r="18" fill="#1d2351"/><circle cx="${p.x}" cy="${y}" r="13" fill="#1d2351" stroke="#fff" stroke-width="4"/>`; };
 
 // Dữ liệu mẫu cho điểm hay lạc; lượt thử trên trang được cộng thêm vào
 const HEAT0 = { junction: 14, labC: 9, liftB1: 6, lobby: 5, hallB2: 3, pharmD: 3, cashier: 2, gate: 1, liftB2: 2 };
 const heat = () => Object.fromEntries(QRS.map(id => [id, HEAT0[id] + (S.sig[id] || 0)]));
-let heatOn = false;
-function heatMap() { const h = heat(); return QRS.map(id => `<circle cx="${PLACES[id].x}" cy="${PLACES[id].y}" r="${16 + h[id] * 3.2}" fill="#d3430b" opacity="${(.14 + Math.min(.4, h[id] / 34)).toFixed(2)}"/>`).join(''); }
+function heatMap() { const h = heat(); return QRS.map(id => `<circle cx="${PLACES[id].x}" cy="${PLACES[id].y}" r="${20 + h[id] * 3.2}" fill="#d3430b" opacity="${(.2 + Math.min(.45, h[id] / 28)).toFixed(2)}"/><text x="${PLACES[id].x}" y="${PLACES[id].y + 7}" font-size="21" font-weight="700" text-anchor="middle" fill="#1d2351">${h[id]}</text>`).join(''); }
 
-/* ---------- Màn hình người bệnh ---------- */
-function frame(body, bottom = '') {
-  const n = S.steps.length;
-  const prog = S.started && S.view !== 'done' ? `<div class="prog">${S.steps.map((_, k) => `<i class="${k < S.i ? 'd' : k === S.i ? 'c' : ''}"></i>`).join('')}</div><button class="progt" type="button" data-act="journey"><span>Bước ${S.i + 1}/${n}: ${esc(step().label)}</span><u>${S.view === 'journey' ? 'Đóng' : 'Xem cả buổi'}</u></button>` : '';
-  const pill = live.room && live.role === 'p' ? '<div><button class="livepill" type="button" data-act="liveinfo">Đang nối với màn hình trình chiếu</button></div>' : '';
-  return `<div class="abar"><b>${LOGO}Lối Khám</b><span class="row"><button class="tg" type="button" data-act="large" aria-pressed="${S.large}">Chữ to</button><button class="tg" type="button" data-act="speak" aria-pressed="${S.speak}">Đọc to</button></span></div>${prog}<div class="scr">${pill}${body}</div><div class="bot">${bottom}</div>`;
+/* ---------- Màn hình người bệnh: mỗi màn hình một việc, một nút vàng ---------- */
+const TABS = [['home', 'Chỉ đường', I.dir], ['map', 'Bản đồ', I.map], ['journey', 'Lịch khám', I.cal], ['help', 'Trợ giúp', I.help]];
+const TABOF = { map: 'map', journey: 'journey', orders: 'journey', help: 'help', find: 'help', wrong: 'help', thanks: 'help', staff: 'help', guide: 'help', info: 'help' };
+const SUB = { where: 'help', find: 'help', wrong: 'help', staff: 'help', guide: 'help', orders: 'journey' };
+function frame(body) {
+  const on = S.first ? 'home' : TABOF[S.view] || 'home', linked = live.room && live.role === 'p';
+  const lead = SUB[S.view] && !S.first && (S.loc || S.view !== 'where') ? `<button class="tool-btn lead" type="button" data-act="nav" data-id="${SUB[S.view]}">${I.prev}<span>Quay lại</span></button>`
+    : linked ? `<button class="tool-btn lead" type="button" data-act="liveinfo" aria-label="Đang nối với màn hình trình chiếu">${I.phone}</button>` : '';
+  return `<div class="screen"><div class="controls-bar">${lead}<button class="tool-btn" type="button" data-act="large" aria-pressed="${S.large}">${I.large}<span>Chữ to</span></button><button class="tool-btn" type="button" data-act="speak" aria-pressed="${S.speak}">${I.speak}<span>Đọc to</span></button></div>${body}</div>
+  <nav class="bottom-nav" aria-label="Các mục">${TABS.map(([k, t, i]) => `<button type="button" class="nav-btn" data-act="nav" data-id="${k}"${k === on ? ' aria-current="page"' : ''}>${i}<span class="nav-label">${t}</span></button>`).join('')}</nav>`;
 }
-const locLine = () => S.loc ? `<div class="loc">${QRI}<span>Bạn đang ở: <b>${esc(PLACES[S.loc].name)}</b></span></div>` : '';
-const where = id => `khu ${PLACES[id].zone}, ${fl(id).toLowerCase()}`;
-const placeSign = (id, label) => `<div class="sign" style="--z:${ZONE[PLACES[id].zone]}"><i></i><div><span class="w">${esc(label)}</span><span class="n">${esc(PLACES[id].name)}</span><span class="f">${where(id).replace('khu', 'Khu')}</span></div></div>`;
-const btn = (act, text, cls = '', id = '') => `<button class="btn ${cls}" type="button" data-act="${act}"${id ? ` data-id="${id}"` : ''}>${text}</button>`;
-const choice = (act, id, title, sub, color, pressed) => `<button type="button" data-act="${act}" data-id="${esc(id)}" style="--z:${color}"${pressed == null ? '' : ` aria-pressed="${pressed}"`}><i></i><span>${title}${sub ? `<small>${sub}</small>` : ''}</span>${pressed == null ? '' : '<span class="ck">✓</span>'}</button>`;
+const dest = (title, a, b, icon) => `<section class="destination-card"><div class="destination-main"><h1 class="room-title">${esc(title)}</h1>${a ? `<p class="dept-name">${esc(a)}</p>` : ''}${b ? `<p class="floor-zone">${esc(b)}</p>` : ''}</div><div class="room-icon-box">${icon}</div></section>`;
+const tap = (act, text, id = '', cls = '', off = false) => `<button type="button" class="confirm-btn ${cls}" data-act="${act}"${id ? ` data-id="${esc(id)}"` : ''}${off ? ' disabled' : ''}><span>${esc(text)}</span>${I.next}</button>`;
+const head = (h, sub) => `<h2 class="turn-heading">${esc(h)}</h2>${sub ? `<p class="distance">${esc(sub)}</p>` : ''}`;
+const card = (h, sub, body) => `<section class="instruction-card">${head(h, sub)}${body}</section>`;
+const big = (pic, h, sub, buttons, cls = '') => `<section class="instruction-card">${art(pic, cls)}${head(h, sub)}${buttons}</section>`;
+const item = (act, id, lead, title, sub, tail = '', attr = '') => `<button type="button" class="item" data-act="${act}" data-id="${esc(id)}"${attr}>${lead}<span>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${tail}</button>`;
+const stripe = id => `<i class="z" style="--z:${ZONE[PLACES[id].zone]}"></i>`;
+const tile = (act, id, icon, text, attr = '', cls = '') => `<button type="button" class="tile ${cls}" data-act="${act}" data-id="${id}"${attr}>${icon}<span>${text}</span></button>`;
+const target = g => dest(PLACES[g.place].name, g.label, where(g.place), I.door);
+const alert = t => `<div class="alert" role="status">${I.warn}<span>${esc(t)}</span></div>`;
+const gap = '<div style="flex:1"></div>';
 
 const V = {
-  home() {
-    return frame(`${locLine()}<h2>${S.loc ? 'Bạn cần tới đâu?' : 'Quét phiếu khám để biết đường đi'}</h2>
-      <div class="tick">${qrSVG(CODE)}<div><b>Phiếu khám ${CODE}</b><br><span class="muted">Phiếu mẫu, BHYT<br>Khám Nội tim mạch, ${PLACES[cfg.place.exam].name.toLowerCase()}</span></div></div>
-      <div class="find"><input id="q" type="search" placeholder="Hoặc tìm nơi cần đến" aria-label="Tìm nơi cần đến" autocomplete="off">${SR ? `<button class="btn mic" type="button" data-act="mic" aria-label="Nói nơi cần đến">${MICI}</button>` : ''}</div><div class="pick" id="qr-list"></div>
-      ${btn('paper', 'Không dùng điện thoại: in phiếu giấy', 'ln s')}${patient ? '<p class="small ctr">Nguyên mẫu dùng bệnh viện mẫu. <a href="./#mo-phong">Xem bản đầy đủ</a></p>' : ''}`,
-      btn('ticket', 'Quét phiếu khám mẫu', 'go') + btn('orders', 'Chụp phiếu chỉ định'));
-  },
+  guide: () => frame(`<section class="instruction-card"><ol class="steps">
+    <li><span class="pic">${mark('ticket')}</span>Quét mã vàng trên tường</li><li><span class="pic">${mark('left')}</span>Đi theo mũi tên</li><li><span class="pic">${mark('press')}</span>Tới nơi thì bấm nút vàng</li></ol>${tap('start', S.first ? 'Bắt đầu' : 'Tôi đã hiểu')}</section>`),
+  home: () => frame(`${S.loc ? dest(PLACES[S.loc].name, 'Bạn đang ở đây', '', I.qr) : dest('Lối Khám', 'Chỉ đường trong bệnh viện', '', I.hos)}${big('ticket', 'Quét phiếu khám', 'Để biết phòng cần tới', tap('ticket', 'Quét phiếu mẫu') + tap('nav', 'Tôi không có phiếu', 'find', 'quiet'))}`),
   route() {
     const g = goal(), r = way();
     if (!g) return V.home();
     if (!S.loc) return V.where();
-    const news = S.news ? `<div class="note"><b>Bệnh viện vừa cập nhật.</b> ${esc(S.news)}</div>` : '';
-    if (!r) return frame(`${locLine()}${news}${placeSign(g.place, g.label)}<div class="note w"><b>Hiện không có lối đi phù hợp.</b> Lối bạn cần đang tạm đóng. Bạn cứ ở lại đây và nhờ nhân viên hỗ trợ.</div>`, btn('help', 'Gọi nhân viên hỗ trợ', 'yl') + btn('where', 'Tôi ở chỗ khác'));
+    if (!r) return frame(`${target(g)}${big('staff', 'Đứng yên tại chỗ', 'Lối đi đang tạm đóng', tap('staff', 'Gọi nhân viên'))}`);
     if (!r.legs.length) return V.arrived();
-    const l = r.legs[0], nx = PLACES[l.to], xs = l.pts.map(p => p[0]), ys = l.pts.map(p => p[1]);
-    const x0 = Math.min(...xs) - 95, x1 = Math.max(...xs) + 95, y0 = Math.min(...ys) - 62, y1 = Math.max(...ys) + 62;
-    const H0 = y1 - y0, W = Math.max(x1 - x0, 350, H0 * 1.85), H = W * .54, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    return frame(`${locLine()}${S.off ? '<div class="note w"><b>Bạn đang lệch đường.</b> Đây là đường đúng từ chỗ bạn đứng.</div>' : ''}${news}${placeSign(g.place, g.label)}
-      <div class="now"><div class="arr">${icon(l.turn)}</div><div><p>${esc(l.text)}</p><small>${l.m ? l.m + ' m, ' : ''}còn ${mins(r.s)} tới nơi</small></div></div>
-      <div class="mini"><svg viewBox="${cx - W / 2} ${cy - H / 2} ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${baseMap()}${wayMap(r)}${marks()}${you(S.loc)}</svg></div>
-      ${r.legs.length > 1 ? `<ol class="then">${r.legs.slice(1).map(q => `<li><span class="ic">${icon(q.turn)}</span><span>${esc(q.text)}</span><span class="d">${q.m ? q.m + ' m' : ''}</span></li>`).join('')}</ol>` : ''}`,
-      btn(nx.qr ? 'scan' : 'arrive', `${nx.qr && !patient ? 'Quét mã tại' : 'Tôi đã tới'} ${esc(low(nx.name))}`, 'go', l.to) + `<div class="two">${btn('where', 'Tôi ở chỗ khác', 's')}${btn('more', 'Cần giúp?', 's')}</div>`);
+    const l = r.legs[0], q = PLACES[l.to].qr;
+    return frame(`${target(g)}${S.off ? alert('Bạn đi nhầm. Đi theo hướng này.') : S.news ? alert(S.news) : ''}${big(artOf(l), brief(l), l.m ? l.m + ' m' : 'Khoảng 1 phút', tap(q ? 'scan' : 'arrive', reached(l), l.to) + (q ? '<p class="hint">Hoặc quét mã vàng ở đó</p>' : ''))}`);
   },
-  where: () => frame(`<h2>Bạn đang đứng ở đâu?</h2><p class="muted">Quét mã vàng gần nhất bằng camera điện thoại, hoặc chọn tên ghi trên mã.</p><div class="pick">${QRS.map(id => choice('scan', id, PLACES[id].name, '', ZONE[PLACES[id].zone])).join('')}</div>`, btn('back', 'Quay lại')),
   arrived() {
     const g = goal(); if (!g) return V.home(); const last = !S.goal && S.i === S.steps.length - 1;
-    return frame(`<div class="okc">${TICKI}</div><h2 class="ctr">Bạn đã tới đúng ${esc(low(PLACES[g.place].name))}</h2>${placeSign(g.place, g.label)}<p class="muted ctr">${S.goal ? 'Khi xong việc, bấm nút bên dưới.' : last ? 'Nhận thuốc xong là hoàn tất buổi khám.' : 'Đưa phiếu cho nhân viên và chờ gọi tên. Xong bước này, bấm nút bên dưới để biết đi đâu tiếp.'}</p>`, btn('finish', 'Tôi đã xong bước này', 'go'));
+    return frame(`${target(g)}${big('ok', `Đã tới ${nm(g.place)}`, S.goal ? '' : last ? 'Nhận thuốc rồi về' : 'Đưa phiếu, chờ gọi tên', tap('finish', 'Tôi đã xong'), 'ok')}`);
   },
+  done: () => frame(`${dest('Xong buổi khám', `Đủ ${S.steps.length} bước`, '', I.cal)}${big('ok', 'Bạn có thể về', 'Nhớ thuốc và giấy hẹn', tap('reset', 'Bắt đầu lại'), 'ok')}`),
+  where: () => frame(card('Bạn đang ở đâu?', 'Chọn tên ghi trên mã vàng', `<div class="list">${QRS.map(id => item('scan', id, stripe(id), Nm(id) + (id === 'liftB2' ? ', tầng 2' : ''))).join('')}</div>`)),
+  map() {
+    const r = way(), f = S.fl || (S.loc ? PLACES[S.loc].floor : 1);
+    return frame(`<section class="instruction-card"><div class="seg">${[[1, 'Tầng trệt'], [2, 'Tầng 2']].map(([k, t]) => `<button type="button" data-act="floor" data-id="${k}" aria-pressed="${f === k}">${t}</button>`).join('')}</div>
+      <div class="mini"><svg viewBox="${f === 1 ? '30 14 642 520' : '674 14 510 290'}" aria-hidden="true">${baseMap()}${wayMap(r)}${marks(r, true)}${you(S.loc)}</svg></div>
+      ${r && r.legs.length ? `<h2 class="turn-heading" style="margin-top:12px">Còn ${r.m} m</h2><ol class="list">${r.legs.map((l, k) => `<li class="item${k ? '' : ' now'}"><span class="dot">${mark(artOf(l))}</span><span>${esc(brief(l))}</span><span class="d">${l.m ? l.m + ' m' : ''}</span></li>`).join('')}</ol>`
+        : `<h2 class="turn-heading" style="margin-top:12px">${S.loc ? 'Bạn ở chấm xanh đậm' : 'Bạn đang ở đâu?'}</h2>${gap}${tap('nav', S.loc ? 'Tìm phòng' : 'Chọn chỗ đang đứng', S.loc ? 'find' : 'where')}`}</section>`);
+  },
+  journey: () => frame(S.started ? `<section class="instruction-card"><h2 class="turn-heading">${S.i >= S.steps.length ? 'Đã xong' : `Bước ${S.i + 1} trên ${S.steps.length}`}</h2><ol class="list">${S.steps.map((s, k) => `<li class="item ${k < S.i ? 'was' : k === S.i ? 'now' : ''}"><span class="dot">${k < S.i ? I.ok : k + 1}</span><span>${esc(s.label)}<small>${PLACES[cfg.place[s.svc]].name}</small></span></li>`).join('')}</ol>${gap}${S.ordered || S.i >= S.steps.length ? '' : tap('orders', 'Thêm phiếu chỉ định', '', 'quiet')}</section>`
+    : big('slip', 'Chưa có phiếu khám', '', tap('ticket', 'Quét phiếu mẫu'))),
   orders() {
-    const o = S.ocr;
-    return frame(`<h2>Bác sĩ có chỉ định gì thêm?</h2>
-      ${o ? `<div class="ocr"><img src="${o.src}" alt="Ảnh phiếu chỉ định vừa chọn"><div><b>${esc(o.title)}</b><p class="muted">${esc(o.note || '')}</p>${o.p != null ? `<div class="bar"><i style="width:${Math.round(o.p * 100)}%"></i></div>` : ''}</div></div>` : `<div class="two"><label class="btn yl" style="cursor:pointer">Chụp phiếu<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>${btn('sample', 'Dùng phiếu mẫu')}</div><p class="small">Ảnh được đọc ngay trên điện thoại, không gửi đi đâu.</p>`}
-      <div class="pick">${['ecg', 'blood', 'imaging'].map(k => choice('pick', k, SERVICES[k].label, `${PLACES[cfg.place[k]].name}, ${where(cfg.place[k])}`, ZONE[PLACES[cfg.place[k]].zone], S.picks.includes(k))).join('')}</div>`,
-      `<button class="btn go" type="button" data-act="confirm" ${S.picks.length ? '' : 'disabled'}>Đúng rồi, chỉ đường cho tôi</button>` + btn(S.started ? 'noorder' : 'back', S.started ? 'Không có chỉ định thêm' : 'Quay lại'));
+    const o = S.ocr, list = `<div class="list">${['ecg', 'blood', 'imaging'].map(k => item('pick', k, stripe(cfg.place[k]), SERVICES[k].label, PLACES[cfg.place[k]].name, `<span class="ck">${I.ok}</span>`, ` aria-pressed="${S.picks.includes(k)}"`)).join('')}</div>${gap}${tap('confirm', 'Đúng rồi, chỉ đường', '', '', !S.picks.length)}`;
+    if (o) return frame(`<section class="instruction-card"><div class="shot"><img src="${o.src}" alt="Ảnh phiếu chỉ định"><div><h2 class="turn-heading" style="font-size:26px;line-height:31px">${esc(o.title)}</h2>${o.p != null ? `<div class="prog"><i style="width:${Math.round(o.p * 100)}%"></i></div>` : ''}</div></div>${o.p != null ? '' : list}</section>`);
+    if (S.hand) return frame(card('Bác sĩ cho làm gì?', 'Chọn theo phiếu', list));
+    return frame(big('slip', 'Chụp phiếu chỉ định', '', `<label class="confirm-btn"><span>Chụp phiếu</span>${I.next}<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>${tap('sample', 'Dùng phiếu mẫu', '', 'quiet')}${S.started && !S.ordered && S.loc === cfg.place.exam ? tap('noorder', 'Không có phiếu', '', 'quiet') : tap('hand', 'Chọn bằng tay', '', 'quiet')}`));
   },
-  journey: () => frame(`<h2>Hành trình hôm nay</h2><ol class="list">${S.steps.map((s, k) => { const p = cfg.place[s.svc]; return `<li class="${k < S.i ? 'd' : k === S.i ? 'c' : ''}"><i>${k < S.i ? '✓' : k + 1}</i><span><b>${esc(s.label)}</b><small>${PLACES[p].name}, ${where(p)}</small></span></li>`; }).join('')}</ol>${S.ordered ? '' : btn('orders', 'Bác sĩ vừa cho thêm chỉ định', 'ln')}${btn('paper', 'In phiếu hành trình giấy', 'ln')}`, btn('back', 'Xem đường đi', 'go')),
-  more: () => frame(`<h2>Bạn cần giúp gì?</h2><div class="pick">${choice('help', '', 'Nhờ nhân viên tới đón', 'Bảo vệ, Công tác xã hội', '#b5470f')}${choice('wheel', '', 'Tránh bậc thềm', 'Đi xe lăn, chống gậy, đẩy người nhà', ZONE.A, S.wheel)}${choice('wrong', '', 'Báo chỉ dẫn sai', 'Phòng đã dời, lối bị chặn, mã hỏng', '#f2b632')}</div>`, btn('back', 'Quay lại')),
-  help: () => frame(`<h2>Nhân viên đã nhận yêu cầu</h2>${locLine()}<p>Bạn cứ đứng tại chỗ. Đưa mã này cho nhân viên khi họ tới.</p><div class="code">${CODE}</div><div class="note">Nhân viên chỉ thấy nơi bạn đang đứng và phòng bạn cần tới, không thấy chẩn đoán hay bệnh án.</div>`, btn('back', 'Quay lại đường đi')),
-  wrong: () => frame(`<h2>Chỉ dẫn sai ở điểm nào?</h2>${locLine()}<div class="pick">${['Phòng đã dời chỗ khác', 'Lối đi đang bị chặn', 'Mã QR rách hoặc dán sai chỗ', 'Câu chỉ dẫn khó hiểu'].map(t => choice('report', t, t, '', '#f2b632')).join('')}</div>`, btn('back', 'Quay lại')),
-  thanks: () => frame(`<div class="okc">${TICKI}</div><h2 class="ctr">Đã báo cho bệnh viện</h2><p class="ctr muted">Trong lúc chờ kiểm tra, bạn hãy hỏi Quầy hỗ trợ người bệnh ở Sảnh A hoặc nhờ nhân viên tới đón.</p>`, btn('help', 'Nhờ nhân viên tới đón', 'yl') + btn('back', 'Quay lại đường đi')),
-  done: () => frame(`<div class="okc">${TICKI}</div><h2 class="ctr">Buổi khám đã hoàn tất</h2><p class="ctr muted">Bạn đã đi qua ${S.steps.length} bước. Kiểm tra lại thuốc và giấy hẹn tái khám trước khi về.</p>`, btn('reset', 'Bắt đầu lại')),
-  info: () => frame('<h2>Nối với màn hình trình chiếu</h2><p>Khi bạn quét mã, điện thoại gửi đi hai thứ: mã vị trí vừa quét và một số ngẫu nhiên thay cho tên. Tín hiệu đi qua dịch vụ công cộng ntfy.sh.</p><p>Phiếu khám, ảnh chụp và thông tin cá nhân không được gửi.</p>', btn('back', 'Tiếp tục', 'go') + btn('liveoff', 'Ngắt kết nối'))
+  help: () => frame(card('Bạn cần gì?', '', `<div class="tiles">${tile('staff', '', I.staff, 'Gọi nhân viên', '', 'main')}${tile('nav', 'where', I.lost, 'Tôi bị lạc')}${tile('nav', 'find', I.find, 'Tìm phòng')}${tile('wheel', '', I.wheel, 'Tránh bậc thềm', ` aria-pressed="${S.wheel}"`)}${tile('nav', 'wrong', I.warn, 'Báo chỉ sai')}${tile('paper', '', I.paper, 'In phiếu giấy')}</div>${gap}${tap('nav', 'Xem cách dùng', 'guide', 'quiet')}`)),
+  find: () => frame(card('Bạn cần tới đâu?', '', `<div class="find"><input class="field" id="q" type="search" placeholder="Gõ tên phòng" aria-label="Gõ tên phòng" autocomplete="off">${SR ? `<button class="mic" type="button" data-act="mic" aria-label="Nói tên phòng">${I.mic}</button>` : ''}</div><div class="list" id="qr-list">${findList('')}</div>`)),
+  staff: () => frame(`${S.loc ? dest(PLACES[S.loc].name, 'Bạn đang ở đây', '', I.qr) : ''}<section class="instruction-card">${art('staff')}${head('Đứng yên tại chỗ', 'Đưa mã này cho nhân viên')}<p class="code" style="margin-top:14px">${CODE}</p>${tap('nav', 'Quay lại đường đi', 'home')}</section>`),
+  wrong: () => frame(card('Sai ở điểm nào?', '', `<div class="list">${[['Phòng đã dời', I.swap], ['Lối đi bị chặn', I.block], ['Mã vàng bị hỏng', I.qr], ['Chỉ dẫn khó hiểu', I.help]].map(([t, i]) => item('report', t, `<span class="dot">${i}</span>`, t)).join('')}</div>`)),
+  thanks: () => frame(big('ok', 'Đã ghi nhận', 'Cần gấp, hãy gọi nhân viên', tap('nav', 'Quay lại đường đi', 'home') + tap('staff', 'Gọi nhân viên', '', 'quiet'), 'ok')),
+  info: () => frame(card('Đang nối màn hình lớn', 'Chỉ gửi mã vị trí và một số ngẫu nhiên, qua ntfy.sh', `${gap}${tap('nav', 'Tiếp tục', 'home')}${tap('liveoff', 'Ngắt kết nối', '', 'quiet')}`))
 };
 
 /* ---------- Hành động ---------- */
@@ -170,12 +201,12 @@ let spoken = '';
 function say(force) {
   if (!S.speak || !('speechSynthesis' in window)) { spoken = ''; return; }
   const r = way(); let t;
-  if (S.view === 'route' && r && r.legs.length) t = (S.off ? 'Bạn đang lệch đường. ' : '') + r.legs[0].text;
+  if (S.view === 'route' && r && r.legs.length) t = (S.off ? 'Bạn đang đi nhầm. ' : '') + r.legs[0].text + (r.legs[0].m ? ` ${r.legs[0].m} mét.` : '');
   else if (S.view === 'arrived' && goal()) t = 'Bạn đã tới đúng ' + PLACES[goal().place].name;
-  else t = ($('#phone h2') || {}).textContent || '';
+  else t = ($('#phone h2') || $('#phone .steps') || {}).textContent || '';
   if (t === spoken && !force) return;
   spoken = t; speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(t); u.lang = 'vi-VN'; u.rate = .92;
+  const u = new SpeechSynthesisUtterance(t); u.lang = 'vi-VN'; u.rate = .9;
   const v = speechSynthesis.getVoices().find(x => /^vi/i.test(x.lang)); if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
@@ -183,26 +214,27 @@ function scan(id) {
   const g = goal(), before = way();
   if (S.loc && S.loc !== id) { const r = route(S.loc, id, { wheel: S.wheel, blocked: cfg.closed }); if (r) S.t += Math.round(r.s); }
   S.off = !!(before && S.loc !== id && !before.nodes.includes(id));
-  S.loc = id; S.news = null;
-  if (S.off) { signal(id); log(`Quét mã tại ${low(PLACES[id].name)}, lệch đường. Đã chỉ lại từ đây.`, 'x'); } else log(`Quét mã tại ${low(PLACES[id].name)}.`);
+  S.loc = id; S.news = null; S.fl = 0;
+  if (S.off) { signal(id); log(`Quét mã tại ${nm(id)}, đi nhầm đường. Đã chỉ lại từ đây.`, 'x'); } else log(`Quét mã tại ${nm(id)}.`);
   S.view = g ? (g.place === id ? 'arrived' : 'route') : 'home';
   live.send({ k: 's', at: id, off: S.off ? 1 : 0 });
 }
 function arrive() {
   const g = goal(), r = way(); if (!g) return; if (r) S.t += Math.round(r.s);
-  S.loc = g.place; S.off = false; S.news = null; S.view = 'arrived'; log(`Tới ${low(PLACES[g.place].name)}: ${g.label}.`, 'o'); live.send({ k: 'a', at: g.place });
+  S.loc = g.place; S.off = false; S.news = null; S.fl = 0; S.view = 'arrived'; log(`Tới ${nm(g.place)}: ${g.label}.`, 'o'); live.send({ k: 'a', at: g.place });
 }
 function finish() {
   if (S.goal) { S.goal = null; S.view = S.started ? 'route' : 'home'; return; }
+  if (!step()) { S.view = 'done'; return; }
   S.t += 480; log(`Xong bước ${S.i + 1}: ${step().label}.`, 'o');
-  if (step().svc === 'exam' && !S.ordered) { S.view = 'orders'; S.ocr = null; return; }
+  if (step().svc === 'exam' && !S.ordered) { S.view = 'orders'; S.ocr = null; S.hand = false; S.picks = []; return; }
   next();
 }
 function next() { S.i++; if (S.i >= S.steps.length) { S.view = 'done'; log('Hoàn tất buổi khám.', 'o'); } else S.view = 'route'; }
 function ticket(from) {
-  S = { ...fresh(), large: S.large, speak: S.speak, wheel: S.wheel, reports: S.reports, sig: S.sig, loc: S.loc };
+  S = { ...fresh(), large: S.large, speak: S.speak, wheel: S.wheel, reports: S.reports, sig: S.sig, loc: S.loc, log: S.log };
   S.started = true; S.loc = S.loc || from || 'intake'; S.view = 'route';
-  log(`Quét phiếu ${CODE}, cần tới ${low(PLACES[cfg.place.exam].name)}.`); live.send({ k: 't', at: S.loc });
+  log(`Quét phiếu ${CODE}, cần tới ${nm(cfg.place.exam)}.`); live.send({ k: 't', at: S.loc });
 }
 function confirmOrders() {
   if (!S.started) { const picks = S.picks, loc = S.loc || cfg.place.exam; ticket(); S.loc = loc; S.picks = picks; }
@@ -212,16 +244,18 @@ function confirmOrders() {
 }
 // ch: {svc, to} dời dịch vụ sang phòng khác, hoặc {lane, off} đóng / mở một lối đi
 function setCfg(ch, remote) {
-  let text;
+  const was = way(); let text, short;
   if (ch.svc) {
     const old = cfg.place[ch.svc]; if (!SERVICES[ch.svc] || SERVICES[ch.svc].fixed || !ROOMS.includes(ch.to) || old === ch.to) return;
-    cfg.place[ch.svc] = ch.to; text = `${SERVICES[ch.svc].label} chuyển từ ${low(PLACES[old].name)} sang ${low(PLACES[ch.to].name)}.`;
+    cfg.place[ch.svc] = ch.to; text = `${SERVICES[ch.svc].label} chuyển từ ${low(PLACES[old].name)} sang ${low(PLACES[ch.to].name)}.`; short = `${SERVICES[ch.svc].map.split(',')[0]} đã dời sang ${nm(ch.to)}`;
   } else {
     if (!Object.hasOwn(CLOSABLE, ch.lane) || cfg.closed.includes(ch.lane) === !!ch.off) return;
-    cfg.closed = ch.off ? [...cfg.closed, ch.lane] : cfg.closed.filter(x => x !== ch.lane); text = `${CLOSABLE[ch.lane]} ${ch.off ? 'tạm đóng' : 'mở lại'}.`;
+    cfg.closed = ch.off ? [...cfg.closed, ch.lane] : cfg.closed.filter(x => x !== ch.lane); text = `${CLOSABLE[ch.lane]} ${ch.off ? 'tạm đóng' : 'mở lại'}.`; short = text.slice(0, -1);
   }
   cfg.last = ch; cfg.history.unshift({ at: new Date(), text }); log('Bệnh viện cập nhật: ' + text);
-  const g = goal(); if (g) { if (S.goal && ch.svc && S.goal.svc === ch.svc) S.goal.place = ch.to; S.news = text; if (S.view === 'arrived' && S.loc !== goal().place) S.view = 'route'; }
+  if (S.goal && S.goal.svc === ch.svc) S.goal.place = ch.to;
+  const now = way(); if (JSON.stringify(was && was.nodes) !== JSON.stringify(now && now.nodes)) S.news = short;
+  if (S.view === 'arrived' && goal() && S.loc !== goal().place) S.view = 'route';
   if (!remote) live.send({ k: 'c', ...ch });
 }
 
@@ -234,15 +268,15 @@ async function getWorker() {
 async function readSlip(blob) {
   const bmp = await createImageBitmap(blob), k = 1900 / Math.max(bmp.width, bmp.height), c = document.createElement('canvas');
   c.width = bmp.width * k; c.height = bmp.height * k; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  const me = S.ocr = { src: c.toDataURL('image/jpeg', .7), title: 'Đang đọc phiếu', note: 'Lần đầu cần tải bộ nhận dạng chữ Việt.', p: .04, n: 0 }; S.view = 'orders'; render();
-  onProgress = m => { me.p = m.status === 'recognizing text' ? Math.max(me.p, .4 + me.n * .3 + m.progress * .3) : Math.max(me.p, .05 + (m.progress || 0) * .3); const b = $('.ocr .bar i'); if (b) b.style.width = Math.round(me.p * 100) + '%'; };
+  const me = S.ocr = { src: c.toDataURL('image/jpeg', .7), title: 'Đang đọc phiếu', p: .04, n: 0 }; S.view = 'orders'; S.picks = []; render();
+  onProgress = m => { me.p = m.status === 'recognizing text' ? Math.max(me.p, .4 + me.n * .3 + m.progress * .3) : Math.max(me.p, .05 + (m.progress || 0) * .3); const b = $('#phone .prog i'); if (b) b.style.width = Math.round(me.p * 100) + '%'; };
   // đọc hai lượt: bố cục tự động, rồi chữ rời rạc để không sót dòng nằm trong bảng có kẻ khung
   const scanText = async () => { const w = await getWorker(); let t = ''; for (const psm of ['3', '11']) { await w.setParameters({ tessedit_pageseg_mode: psm }); t += '\n' + (await w.recognize(c)).data.text; me.n++; } return t; };
   let text = null;
   try { text = await Promise.race([scanText(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 45000))]); } catch (_) { }
   if (S.ocr !== me) return; // người dùng đã rời màn hình này
   const got = text == null ? [] : readOrders(text); if (got.length) S.picks = got;
-  S.ocr = { src: me.src, p: null, title: got.length ? `Đọc được ${got.length} chỉ định` : text == null ? 'Chưa đọc được phiếu' : 'Chưa thấy chỉ định trong ảnh', note: got.length ? 'Bạn so lại với phiếu rồi bấm xác nhận.' : 'Bạn chọn bằng tay theo phiếu nhé.' };
+  S.ocr = { src: me.src, p: null, title: got.length ? `Có ${got.length} chỉ định, đúng chưa?` : 'Chưa đọc được, bạn chọn giúp' };
   render();
 }
 
@@ -255,10 +289,12 @@ function find(q) {
   const r = Object.keys(FIND).map(k => { const p = cfg.place[k] || k, hay = ` ${FIND[k]} ${plain(PLACES[p].name)} `; return { k, p, n: t.filter(x => hay.includes(' ' + x)).length }; }).filter(x => x.n).sort((a, b) => b.n - a.n);
   return r.filter(x => x.n === r[0].n).slice(0, 3);
 }
-function showFind(q) {
-  const el = $('#qr-list'); if (!el) return;
-  el.innerHTML = find(q).map(x => choice('goto', x.k, SERVICES[x.k] ? SERVICES[x.k].label : PLACES[x.p].name, `${PLACES[x.p].name}, ${where(x.p)}`, ZONE[PLACES[x.p].zone])).join('') || (plain(q).length > 1 ? '<p class="small">Chưa thấy nơi này. Thử “siêu âm”, “lấy máu”, “nhà thuốc”.</p>' : '');
+const COMMON = ['exam', 'blood', 'imaging', 'ecg', 'pharmacy', 'cashier', 'gate'];
+function findList(q) {
+  const hit = plain(q).length > 1 ? find(q) : COMMON.map(k => ({ k, p: cfg.place[k] || k }));
+  return hit.map(x => item('goto', x.k, stripe(x.p), SERVICES[x.k] ? SERVICES[x.k].label : PLACES[x.p].name, SERVICES[x.k] ? PLACES[x.p].name : '')).join('') || '<p class="distance">Chưa thấy phòng này</p>';
 }
+function showFind(q) { const el = $('#qr-list'); if (el) el.innerHTML = findList(q); }
 function listen(b) {
   const r = new SR(); r.lang = 'vi-VN'; r.interimResults = true; b.classList.add('on');
   r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(' '), q = $('#q'); if (q) { q.value = t; showFind(t); } };
@@ -281,24 +317,31 @@ const live = {
     if (m.k === 'c') { setCfg(m.svc ? { svc: String(m.svc), to: String(m.to) } : { lane: String(m.lane), off: !!m.off }, true); render(); return; }
     if (this.role !== 'h' || !Object.hasOwn(PLACES, m.at)) return;
     const no = this.peers[m.id] ? this.peers[m.id].no : Object.keys(this.peers).length + 1; this.peers[m.id] = { no, at: m.at }; if (m.off) signal(m.at);
-    log(`Điện thoại ${no} ${m.k === 'a' ? 'tới' : 'quét mã tại'} ${low(PLACES[m.at].name)}${m.off ? ', lệch đường' : ''}.`, m.off ? 'x' : 'o'); render();
+    log(`Điện thoại ${no} ${m.k === 'a' ? 'tới' : 'quét mã tại'} ${nm(m.at)}${m.off ? ', đi nhầm đường' : ''}.`, m.off ? 'x' : 'o'); render();
   }
 };
-const peersMap = () => Object.values(live.peers).map((p, i) => { const q = PLACES[p.at]; return `<g transform="translate(${q.x + 22 + (i % 3) * 9} ${q.y - 22 - (i % 4) * 7})"><circle r="13" fill="#17724a" stroke="#fff" stroke-width="2.5"/><text y="5" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${p.no}</text></g>`; }).join('');
+const peersMap = () => Object.values(live.peers).map((p, i) => { const q = PLACES[p.at]; return `<g transform="translate(${q.x + 22 + (i % 3) * 9} ${q.y - 22 - (i % 4) * 7})"><circle r="13" fill="#3f9d62" stroke="#fff" stroke-width="3"/><text y="5" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${p.no}</text></g>`; }).join('');
 
-/* ---------- Bảng dưới bản đồ ---------- */
-let tab = 'staff';
-const FIX = { junction: 'Vẽ thêm mũi tên sơn sàn, đặt biển tên khu đối diện hướng đi từ sảnh.', labC: 'Dán biển “Đây là khu C” ngay cửa để người đi nhầm quay lại sớm.', liftB1: 'Ghi rõ các phòng của tầng 2 cạnh nút bấm thang.', lobby: 'Đặt tình nguyện viên ở giữa sảnh trong giờ cao điểm.' };
-function side() {
-  const g = goal(), r = way(), n = Object.keys(live.peers).length; let h = '';
-  if (tab === 'staff') h = S.started ? `<div class="cols"><dl class="kv"><dt>Mã phiếu</dt><dd class="mono">${CODE}</dd><dt>Đang ở</dt><dd>${S.loc ? PLACES[S.loc].name : 'Chưa quét mã'}</dd><dt>Cần tới</dt><dd>${g ? `${PLACES[g.place].name} (${g.label})` : 'Đã xong buổi khám'}</dd><dt>Còn lại</dt><dd>${r ? (r.m ? `${r.m} m, ${mins(r.s)}` : 'Đã tới nơi') : g ? 'Cần nhân viên dẫn đường' : '0 m'}</dd></dl><div class="stack"><p class="small">Nhân viên nhập mã phiếu là biết cần dẫn người bệnh đi đâu. Màn hình này không có chẩn đoán hay bệnh án.</p><div class="row">${btn('paper', 'In phiếu hành trình giấy', 's')}</div></div></div>` : '<p class="muted">Chưa có phiếu nào đang đi. Bấm “Quét phiếu khám mẫu” trên điện thoại hoặc “Chạy tự động”.</p>';
-  if (tab === 'log') h = S.log.length ? `<ol class="log">${S.log.map(x => `<li><time>${hm(x.t)}</time><span class="${x.kind}">${esc(x.text)}</span></li>`).join('')}</ol><p class="small" style="margin-top:8px">Giờ mô phỏng, tính theo tốc độ đi bộ ${String(SPEED).replace('.', ',')} m/giây. ${btn('csv', 'Tải nhật ký CSV', 's')}</p>` : '<p class="muted">Nhật ký trống.</p>';
-  if (tab === 'heat') { const H = heat(); h = `<div class="stack">${QRS.slice().sort((a, b) => H[b] - H[a]).slice(0, 3).map(id => `<div><b>${PLACES[id].name}: ${H[id]} tín hiệu</b><br><span class="muted">${FIX[id] || 'Kiểm tra lại biển và câu chỉ dẫn tại đây.'}</span></div>`).join('')}<p class="small">Tín hiệu gồm quét lệch đường, gọi hỗ trợ và báo chỉ dẫn sai. Số nền là dữ liệu mẫu, cộng thêm lượt thử trên trang này.</p></div>`; }
-  $('#side').innerHTML = `<div class="tabs" role="tablist">${[['staff', 'Nhân viên hỗ trợ'], ['log', 'Nhật ký buổi khám'], ['heat', 'Điểm hay lạc']].map(([k, t]) => `<button type="button" role="tab" data-act="tab" data-id="${k}" aria-selected="${tab === k}">${t}</button>`).join('')}${live.room ? `<span class="livepill" style="margin:8px 0 8px auto">${n ? n + ' điện thoại đang nối' : 'Đang chờ điện thoại quét mã'}</span>` : ''}</div>${h}`;
+/* ---------- Trang đầu và thanh dưới sơ đồ ---------- */
+function start() {
+  const c = (v, icon, t, s, act = '') => `<button type="button" class="choice" ${act ? `data-act="${act}"` : `data-view="${v}"`}><span class="room-icon-box">${icon}</span><span><b>${t}</b><span>${s}</span></span></button>`;
+  $('#v-dau').innerHTML = `<div><h1>Tới đúng phòng khám, từng bước một</h1><button type="button" class="confirm-btn" data-act="story"><span>Xem một buổi khám</span>${I.next}</button></div>
+  <div class="choices">${c('mo-phong', I.staff, 'Người bệnh', 'Tự bấm thử trên sơ đồ')}${c('benh-vien', I.hos, 'Bệnh viện', 'Dời phòng, tìm điểm hay lạc')}${c('ban-do-that', I.map, 'Bản đồ thật', 'Thống Nhất và Chợ Rẫy')}${c('tieu-chuan', I.law, 'Tiêu chuẩn', 'Bộ Y tế, tháng 12/2026')}</div>`;
+}
+function simbar() {
+  const n = Object.keys(live.peers).length, on = story.i >= 0;
+  $('#cap').innerHTML = `<span>${on ? STORY[story.i][0] : 'Bấm ô vàng trên sơ đồ để quét mã'}</span>`;
+  $('#simbar').innerHTML = (on ? `<button class="btn" type="button" data-act="storyprev">${I.prev}Lùi</button><button class="btn yl" type="button" data-act="storytoggle">${story.i === STORY.length - 1 ? I.redo + 'Xem lại' : story.on ? I.pause + 'Tạm dừng' : I.play + 'Chạy tiếp'}</button><button class="btn" type="button" data-act="storynext">Tiếp${I.next}</button><button class="btn" type="button" data-act="storyend">${I.x}Thoát</button><span class="slate">${story.i + 1}/${STORY.length}</span>`
+    : `<button class="btn yl" type="button" data-act="story">${I.play}Chạy tự động</button><button class="btn" type="button" data-act="reset">${I.redo}Làm lại</button>`)
+    + (live.room ? `<span class="btn" style="margin-left:auto;background:var(--success-bg);color:var(--success-ink)">${I.phone}${n ? n + ' điện thoại đang nối' : 'Chờ điện thoại quét mã'}</span>` : '');
 }
 
-/* ---------- Trang cho bệnh viện ---------- */
-let proof = null;
+/* ---------- Trang cho bệnh viện: mỗi mục một việc ---------- */
+const HOS = [['phong', 'Dời phòng', I.swap], ['loi', 'Đóng lối đi', I.block], ['lac', 'Điểm hay lạc', I.heat], ['giup', 'Hỗ trợ người bệnh', I.staff], ['ma', 'In mã QR', I.qr]];
+const FIX = { junction: 'Thêm mũi tên trên sàn', labC: 'Đặt biển “Đây là khu C”', liftB1: 'Ghi tên phòng tầng 2 cạnh nút bấm', lobby: 'Thêm người hướng dẫn giờ cao điểm' };
+let hos = 'phong', law = 'chuan', proof = null;
+const menu = (act, list, cur, label) => `<nav class="menu" aria-label="${label}">${list.map(([k, t, i]) => `<button type="button" data-act="${act}" data-id="${k}" aria-pressed="${cur === k}">${i}<span>${t}</span></button>`).join('')}</nav>`;
+const sheet = (svg, label) => `<div class="card mapcard"><svg viewBox="30 14 1152 518" role="img" aria-label="${label}">${svg}</svg></div>`;
 function recompute(before) {
   const t0 = performance.now(); let n = 0, ch = 0, all = 0;
   for (const a in PLACES) for (const b in PLACES) if (a !== b) { route(a, b, { blocked: cfg.closed }); n++; }
@@ -307,33 +350,26 @@ function recompute(before) {
   proof = { n, ms, ch, all };
 }
 function hospital() {
-  const f = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }), l = cfg.last;
-  const to = l && l.svc ? cfg.place[l.svc] : l && l.lane === 'side' ? 'pharmacy' : cfg.place.exam, focus = route('gate', to, { blocked: cfg.closed });
-  $('#v-benh-vien').innerHTML = `<div class="hos"><div class="stack">
-    <div class="card stack"><h2>Phòng nào đang làm việc gì?</h2><div class="svc">${['exam', 'ecg', 'blood', 'imaging'].map(k => `<label for="s-${k}">${SERVICES[k].label}</label><select id="s-${k}" data-svc="${k}">${ROOMS.map(r => `<option value="${r}" ${cfg.place[k] === r ? 'selected' : ''}>${PLACES[r].name}</option>`).join('')}</select>`).join('')}</div>
-    <h3>Lối đi tạm đóng</h3>${Object.entries(CLOSABLE).map(([k, t]) => `<label class="sw"><input type="checkbox" data-close="${k}" ${cfg.closed.includes(k) ? 'checked' : ''}>${t}</label>`).join('')}</div>
-    <div class="card stack"><h3>Lần cập nhật gần nhất</h3>${cfg.history.length ? `<ol class="log">${cfg.history.slice(0, 5).map(x => `<li style="grid-template-columns:96px 1fr"><time>${f.format(x.at)}</time><span>${esc(x.text)}</span></li>`).join('')}</ol>${btn('cfgreset', 'Khôi phục ban đầu', 's')}` : '<p class="muted">Chưa có thay đổi nào. Thử đổi phòng siêu âm ở trên.</p>'}</div>
-    <div class="card stack"><h3>Người bệnh báo chỉ dẫn sai</h3>${S.reports.length ? `<ol class="list">${S.reports.map((x, i) => `<li><i>${i + 1}</i><span><b>${esc(x.text)}</b><small>${PLACES[x.at] ? PLACES[x.at].name : 'Chưa rõ vị trí'}, ${hm(x.t)}</small></span></li>`).join('')}</ol>` : '<p class="muted">Chưa có báo cáo nào.</p>'}</div>
-  </div><div class="stack">
-    <div class="facts"><div><b>${proof ? proof.n : 306} lộ trình</b>${proof ? `tính lại xong trong ${proof.ms < 1 ? 'chưa tới 1' : Math.round(proof.ms)} mili giây` : 'tự tính lại sau mỗi lần cập nhật'}</div><div><b>${proof ? proof.ch : 0}/${proof ? proof.all : 63} tuyến</b>từ mã QR tới nơi cần đến có thay đổi</div><div><b>0 mã QR</b>phải in lại, vì mã gắn với vị trí chứ không gắn với phòng</div></div>
-    <div class="mapcard"><svg viewBox="30 14 1152 518" role="img" aria-label="Bản đồ sau khi cập nhật">${baseMap()}${wayMap(focus)}${marks().replace(/ role="button" tabindex="0"| data-act="scan"/g, '')}</svg><div class="mapbar"><span>${focus ? `Đang xem tuyến từ cổng chính tới ${low(PLACES[to].name)}: ${focus.m} m, ${mins(focus.s)}` : 'Không còn lối tới phòng này, ứng dụng sẽ mời người bệnh gọi nhân viên'}</span><span style="margin-left:auto">${btn('posters', `In ${QRS.length} mã QR để dán`, 's yl')}</span></div></div>
-  </div></div>`;
+  const l = cfg.last, to = l && l.svc ? cfg.place[l.svc] : l && l.lane === 'side' ? 'pharmacy' : cfg.place.exam, focus = route('gate', to, { blocked: cfg.closed });
+  const changed = proof ? `<div class="facts"><div><b>${proof.ch} tuyến</b>có thay đổi</div><div><b>${proof.ms < 1 ? '<1' : Math.round(proof.ms)} ms</b>tính lại ${proof.n} lộ trình</div><div><b>0 mã QR</b>phải in lại</div></div>` : '';
+  const undo = cfg.history.length ? `<button class="btn" type="button" data-act="cfgreset">${I.redo}Khôi phục ban đầu</button>` : '';
+  const body = {
+    phong: () => `<div class="two"><div class="card stack"><h2>Dời phòng</h2>${['exam', 'ecg', 'blood', 'imaging'].map(k => `<label class="pickrow"><span>${SERVICES[k].label}</span><select class="field" data-svc="${k}">${ROOMS.map(r => `<option value="${r}" ${cfg.place[k] === r ? 'selected' : ''}>${PLACES[r].name}</option>`).join('')}</select></label>`).join('')}${undo}</div><div class="stack">${sheet(baseMap() + wayMap(focus) + marks(focus, true), 'Sơ đồ sau khi cập nhật')}${changed}</div></div>`,
+    loi: () => `<div class="two"><div class="card stack"><h2>Đóng lối đi</h2>${Object.entries(CLOSABLE).map(([k, t]) => `<label class="sw"><span>${t}</span><input type="checkbox" data-close="${k}" ${cfg.closed.includes(k) ? 'checked' : ''}></label>`).join('')}<p class="slate">Đường đi tự tránh lối đang đóng.</p>${undo}</div><div class="stack">${sheet(baseMap() + wayMap(focus) + marks(focus, true), 'Sơ đồ sau khi đóng lối')}${changed}</div></div>`,
+    lac: () => { const H = heat(); return `<div class="two"><div class="card stack"><h2>Điểm hay lạc</h2>${QRS.slice().sort((a, b) => H[b] - H[a]).slice(0, 3).map(id => `<div class="item"><span class="dot">${H[id]}</span><span>${Nm(id)}<small>${FIX[id] || 'Kiểm tra lại biển tại đây'}</small></span></div>`).join('')}<button class="btn" type="button" data-act="csv">${I.paper}Tải nhật ký</button><p class="fine">Số mẫu, cộng thêm lượt thử trên trang này.</p></div>${sheet(baseMap() + heatMap(), 'Sơ đồ điểm hay lạc')}</div>`; },
+    giup: () => { const g = goal(); return `<div class="two"><div class="card stack"><h2>Phiếu ${CODE}</h2>${S.started ? `<div class="item"><span class="dot">${I.lost}</span><span><small>Đang ở</small>${S.loc ? PLACES[S.loc].name : 'Chưa quét mã'}</span></div><div class="item now"><span class="dot">${I.door}</span><span><small>Cần tới</small>${g ? PLACES[g.place].name : 'Đã xong'}</span></div>` : '<p class="slate">Chưa có người bệnh nào đang đi. Mở mục Người bệnh để thử.</p>'}<p class="fine">Nhân viên không thấy chẩn đoán hay bệnh án.</p></div>
+      <div class="card stack"><h2>Báo chỉ dẫn sai</h2>${S.reports.length ? S.reports.map(x => `<div class="item"><span class="dot">${I.warn}</span><span>${esc(x.text)}<small>${x.at ? Nm(x.at) : 'Chưa rõ vị trí'}, ${hm(x.t)}</small></span></div>`).join('') : '<p class="slate">Chưa có báo cáo nào.</p>'}</div></div>`; },
+    ma: () => `<div class="stack"><div class="card row"><h2 style="margin-right:auto">${QRS.length} mã QR dán tại ngã rẽ</h2><button class="btn yl" type="button" data-act="posters">${I.paper}In mã QR</button><button class="btn" type="button" data-act="paper">In phiếu giấy</button></div><div class="posters">${posterList()}</div></div>`
+  };
+  $('#v-benh-vien').innerHTML = menu('hos', HOS, hos, 'Việc của bệnh viện') + body[hos]();
 }
 function standards() {
-  const row = (n, lv, a, b) => `<tr><td><b>${n}</b>${lv ? `<br><span class="small">mức ${lv}</span>` : ''}</td><td>${a}</td><td>${b}</td></tr>`;
-  $('#v-tieu-chuan').innerHTML = `<div class="cols" style="align-items:start"><div class="card stack"><h2>Lối Khám giúp bệnh viện đạt tiêu chí nào?</h2><p class="muted">Tiêu chuẩn 1.1.1 của TCCS 01:2026/BYT, ban hành theo Quyết định 3757/QĐ-BYT ngày 1/12/2026. Bộ Y tế khuyến khích bệnh viện tự đánh giá.</p>
-  <table class="std"><thead><tr><th>Tiêu chí</th><th>Yêu cầu, tóm tắt</th><th>Phần tương ứng trong nguyên mẫu</th></tr></thead><tbody>
-  ${row(12, 0, 'Sơ đồ tại các điểm giao cắt chính, thể hiện vị trí người xem', 'Mã QR tại từng điểm rẽ, quét là thấy mình đang đứng đâu')}
-  ${row(16, 3, 'Hệ thống chỉ dẫn thông minh để tra cứu khoa phòng, sơ đồ và lộ trình', 'Lộ trình tới đúng phòng của bước khám tiếp theo')}
-  ${row(17, 3, 'Thu thập và phân tích phản hồi về hệ thống chỉ dẫn', 'Nút báo chỉ dẫn sai, bản đồ điểm hay lạc')}
-  ${row(18, 3, 'Đánh giá hằng năm, cải tiến dựa trên dữ liệu vận hành', 'Nhật ký lượt quét và lượt lệch đường, tải về dạng CSV')}</tbody></table><p class="small">Nhóm tự đối chiếu. Kết quả đánh giá chính thức thuộc về bệnh viện và cơ quan quản lý.</p></div>
-  <div class="card calc"><h2>Mỗi ngày mất bao nhiêu giờ để chỉ đường?</h2><p class="muted">Bệnh viện thay bằng số của mình.</p>
-  <label>Lượt khám ngoại trú mỗi ngày<input id="c1" type="number" min="0" max="20000" value="1000"></label>
-  <label>Số người phải hỏi đường, trên 100 người<input id="c2" type="number" min="0" max="100" value="70"></label>
-  <label>Thời gian mỗi lần chỉ đường, giây<input id="c3" type="number" min="0" max="600" value="30"></label>
-  <div><output id="c-out"></output><p class="muted">thời gian nhân viên dùng để chỉ đường mỗi ngày</p></div>
-  <p class="small">70 trên 100 người lấy theo khảo sát 336 người khám lần đầu tại Bhopal, Ấn Độ (69,6%). 30 giây là giả định. Con số tại Việt Nam cần đo trong buổi thí điểm.</p></div></div>`;
-  calc();
+  const row = (n, a, b) => `<div class="std"><b>${n}</b><span>${a}</span><span>${b}</span></div>`;
+  $('#v-tieu-chuan').innerHTML = menu('law', [['chuan', 'Tiêu chuẩn 1.1.1', I.law], ['gio', 'Ước tính thời gian', I.cal]], law, 'Tiêu chuẩn và lợi ích') + (law === 'chuan'
+    ? `<div class="card stack"><h2>Chỉ dẫn trong bệnh viện</h2>${row(12, 'Sơ đồ tại điểm giao cắt, có vị trí người xem', 'Mã QR ở từng ngã rẽ')}${row(16, 'Chỉ dẫn thông minh, có lộ trình', 'Đường tới phòng của bước tiếp theo')}${row(17, 'Thu thập, phân tích phản hồi', 'Nút báo chỉ sai')}${row(18, 'Cải tiến theo dữ liệu vận hành', 'Bản đồ điểm hay lạc')}<p class="fine">TCCS 01:2026/BYT, Quyết định 3757/QĐ-BYT ngày 1/12/2026. Yêu cầu ghi tóm tắt, nhóm tự đối chiếu.</p></div>`
+    : `<div class="two"><div class="card stack"><h2>Số của bệnh viện</h2><label class="ask">Lượt khám mỗi ngày<input class="field" id="c1" type="number" min="0" max="20000" value="1000"></label><label class="ask">Người hỏi đường, trên 100<input class="field" id="c2" type="number" min="0" max="100" value="70"></label><label class="ask">Số giây mỗi lần chỉ<input class="field" id="c3" type="number" min="0" max="600" value="30"></label></div>
+      <div class="card stack"><p class="num" id="c-out"></p><p class="distance" style="margin:0">để chỉ đường mỗi ngày</p><p class="fine">70 trên 100 lấy theo khảo sát 336 người tại Bhopal, Ấn Độ (69,6%). 1.000 lượt và 30 giây là giả định, cần đo lại khi thí điểm.</p></div></div>`);
+  if (law !== 'chuan') calc();
 }
 function calc() { const v = id => Math.max(0, +$(id).value || 0); $('#c-out').textContent = (v('#c1') * Math.min(100, v('#c2')) / 100 * v('#c3') / 3600).toFixed(1).replace('.', ',') + ' giờ'; }
 
@@ -352,20 +388,21 @@ function campusRoute(d, a, b) {
   return { pts, m: Math.round(D[b]), legs };
 }
 // Khuôn viên cao hơn rộng thì xoay 90° cho vừa màn hình ngang; hướng Bắc ghi trên bản đồ
-const turned = d => { const H = Math.max(...d.ring.map(p => p[1])); if (H <= Math.max(...d.ring.map(p => p[0]))) return d; const q = p => [H - p[1], p[0]]; return { ...d, ring: d.ring.map(q), v: d.v.map(q), bld: d.bld.map(b => ({ ...b, r: b.r.map(r => r.map(q)) })), north: 90 }; };
+const turned = d => { const H = Math.max(...d.ring.map(p => p[1])); if (H <= Math.max(...d.ring.map(p => p[0]))) return d; const q = p => [H - p[1], p[0]]; return { ...d, ring: d.ring.map(q), v: d.v.map(q), bld: d.bld.map(b => ({ ...b, r: b.r.map(r => r.map(q)) })), z: d.z && d.z.map(r => r.map(q)), north: 90 }; };
+const CHECK = { 'thong-nhat': 'Hai ô sọc là khu đang xây dựng trên ảnh vệ tinh ngày 15/3/2026.', 'cho-ray': 'So với ảnh vệ tinh ngày 15/3/2026, còn thiếu ít nhất hai khối nhà ở góc đông bắc.' };
 function campus() {
   const d = turned(CAMPUS[cam.k]), A = d.poi[cam.a], B = d.poi[cam.b], r = A.i !== B.i ? campusRoute(d, A.i, B.i) : null;
   const W = Math.max(...d.ring.map(p => p[0])), H = Math.max(...d.ring.map(p => p[1])), ln = q => 'M' + q.map(p => p.join(' ')).join('L'), poly = q => ln(q) + 'Z';
   const qrs = [...new Set([...d.qr, ...d.poi.map(p => p.i)])], f = H / 42, mid = q => [q.reduce((s, p) => s + p[0], 0) / q.length, q.reduce((s, p) => s + p[1], 0) / q.length];
-  const opt = s => d.poi.map((p, i) => `<option value="${i}" ${i === s ? 'selected' : ''}>${p.n}</option>`).join(''), T = { straight: 'Đi thẳng', left: 'Rẽ trái, đi', right: 'Rẽ phải, đi', back: 'Quay lại, đi' };
+  const opt = s => d.poi.map((p, i) => `<option value="${i}" ${i === s ? 'selected' : ''}>${p.n}</option>`).join(''), T = { straight: 'Đi thẳng', left: 'Rẽ trái', right: 'Rẽ phải', back: 'Quay lại' };
   const road = (c, w) => `<path d="${d.e.map(([a, b]) => ln([d.v[a], d.v[b]])).join('')}" stroke="${c}" stroke-width="${f * w}" stroke-linecap="round" fill="none"/>`;
-  const pin = (p, c, ink, t) => `<g transform="translate(${d.v[p.i].join(' ')}) scale(${f / 15})"><path d="M0 0C-5-12-17-19-17-32a17 17 0 1 1 34 0C17-19 5-12 0 0z" fill="${c}" stroke="#fff" stroke-width="2.5"/><text y="-27" text-anchor="middle" font-size="14" font-weight="800" fill="${ink}">${t}</text></g>`;
-  const compass = `<g transform="translate(${W - f * 2} ${d.north ? f * 2 : H - f * 3}) scale(${f / 15})"><g transform="rotate(${d.north || 0})"><path d="M0-24L10 14 0 7-10 14z" fill="#0b2239"/></g><text x="${d.north ? 0 : 16}" y="${d.north ? 34 : 6}" text-anchor="${d.north ? 'middle' : 'start'}" font-size="17" font-weight="700" fill="#0b2239">Bắc</text></g>`;
-  const pad = f * 3, svg = `<svg viewBox="${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}" style="max-height:calc(100vh - 250px);min-height:420px;background:#e9eff4" role="img" aria-label="Khuôn viên ${d.name} dựng từ OpenStreetMap"><path d="${poly(d.ring)}" fill="#f6f9f3" stroke="#9db3c4" stroke-width="${f * .18}" stroke-dasharray="${f * .5} ${f * .35}"/>${d.bld.map(b => `<path d="${b.r.map(poly).join('')}" fill-rule="evenodd" fill="#c6d8e6" stroke="#7f9bb1" stroke-width="${f * .1}"/>`).join('')}${road('#b9c8d4', 1.25)}${road('#fff', 1)}${r ? `<path d="${ln(r.pts)}" fill="none" stroke="#1c4f7a" stroke-width="${f}" stroke-linecap="round" stroke-linejoin="round"/><path class="flow" style="animation:none;stroke-dasharray:.01 ${f * 1.2}" d="${ln(r.pts)}" fill="none" stroke="#f2b632" stroke-width="${f * .5}" stroke-linecap="round"/>` : ''}${qrs.map(i => `<rect x="${d.v[i][0] - f * .62}" y="${d.v[i][1] - f * .62}" width="${f * 1.24}" height="${f * 1.24}" rx="${f * .3}" fill="#f2b632" stroke="#0b2239" stroke-width="${f * .14}"/>`).join('')}${d.bld.filter(b => b.n).map(b => { const c = mid(b.r[0]); return `<text x="${c[0] + f * (b.o ? b.o[0] : 0)}" y="${c[1] + f * (b.o ? b.o[1] : .3)}" font-size="${f * 1.15}" font-weight="700" fill="#0b2239" stroke="#fff" stroke-width="${f * .3}" paint-order="stroke" text-anchor="middle">${b.n}</text>`; }).join('')}${compass}${pin(A, '#1c4f7a', '#fff', 'Từ')}${pin(B, '#f2b632', '#2b2100', 'Tới')}</svg>`;
-  $('#v-ban-do-that').innerHTML = `<div class="hos"><div class="stack"><div class="card stack"><h2>Khuôn viên thật, dựng từ bản đồ mở</h2><div class="row">${CAMPUS.map((c, i) => btn('campus', c.name.replace('Bệnh viện ', ''), 's' + (i === cam.k ? ' go' : ''), String(i))).join('')}</div><label class="stack" style="gap:5px"><span>Từ</span><select id="ca">${opt(cam.a)}</select></label><label class="stack" style="gap:5px"><span>Tới</span><select id="cb">${opt(cam.b)}</select></label>
-  ${r ? `<p><b style="font-size:24px">${r.m} m</b>, đi bộ ${mins(r.m / SPEED)}</p><ol class="then">${r.legs.map(l => `<li><span class="ic">${icon(l.t)}</span><span>${T[l.t]} khoảng ${Math.max(5, Math.round(l.m / 5) * 5)} m</span><span></span></li>`).join('')}</ol>` : '<p class="muted">Chọn hai nơi khác nhau.</p>'}</div>
-  <div class="note"><b>Bản dựng thử, chưa được bệnh viện xác nhận.</b> Bệnh viện chưa tham gia dự án. Không dùng để đi thật. Bản đồ mở chỉ có lối ngoài trời, sơ đồ từng tầng phải do bệnh viện cung cấp.</div></div>
-  <div class="stack"><div class="facts"><div><b>${d.bld.length} khối nhà</b>trong khuôn viên ${d.name}</div><div><b>${(d.m / 1000).toFixed(2).replace('.', ',')} km</b>lối đi nội viện đã có trên bản đồ mở</div><div><b>${qrs.length} mã QR</b>cho các ngã rẽ, cổng và điểm đến ngoài trời</div></div><div class="mapcard">${svg}<div class="mapbar"><span>Dữ liệu: © OpenStreetMap contributors, lấy ngày 16/12/2026. Ô vàng là chỗ dán mã QR do phần mềm đề xuất từ các ngã rẽ.</span></div></div></div></div>`;
+  const label = (c, t, o = [0, .3]) => `<text x="${c[0] + f * o[0]}" y="${c[1] + f * o[1]}" font-size="${f * 1.25}" font-weight="700" fill="#1d2351" stroke="#fff" stroke-width="${f * .35}" paint-order="stroke" text-anchor="middle">${t}</text>`;
+  const pin = (p, c, ink, t) => `<g transform="translate(${d.v[p.i].join(' ')}) scale(${f / 14})"><path d="M0 0C-6-14-20-22-20-38a20 20 0 1 1 40 0C20-22 6-14 0 0z" fill="${c}" stroke="#fff" stroke-width="3"/><text y="-32" text-anchor="middle" font-size="16" font-weight="700" fill="${ink}">${t}</text></g>`;
+  const compass = `<g transform="translate(${W - f * 2} ${d.north ? f * 2 : H - f * 3}) scale(${f / 15})"><g transform="rotate(${d.north || 0})"><path d="M0-24L10 14 0 7-10 14z" fill="#1d2351"/></g><text x="${d.north ? 0 : 16}" y="${d.north ? 34 : 6}" text-anchor="${d.north ? 'middle' : 'start'}" font-size="18" font-weight="700" fill="#1d2351">Bắc</text></g>`;
+  const pad = f * 3, svg = `<svg viewBox="${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}" style="max-height:calc(100vh - 300px);min-height:400px" role="img" aria-label="Khuôn viên ${d.name}"><defs><pattern id="xd" width="${f}" height="${f}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${f}" height="${f}" fill="#fff"/><rect width="${f * .5}" height="${f}" fill="#ffe600"/></pattern></defs><rect x="${-pad}" y="${-pad}" width="${W + 2 * pad}" height="${H + 2 * pad}" fill="#f7f7fb"/><path d="${poly(d.ring)}" fill="#eceef6"/>${(d.z || []).map(z => `<path d="${poly(z)}" fill="url(#xd)" stroke="#1d2351" stroke-width="${f * .14}" stroke-dasharray="${f * .5} ${f * .3}"/>`).join('')}${d.bld.map(b => `<path d="${b.r.map(poly).join('')}" fill-rule="evenodd" fill="#c3c7de" stroke="#8d92b8" stroke-width="${f * .1}"/>`).join('')}${road('#c9cbdb', 1.3)}${road('#fff', 1)}${r ? `<path d="${ln(r.pts)}" fill="none" stroke="#1d2351" stroke-width="${f * 1.1}" stroke-linecap="round" stroke-linejoin="round"/><path d="${ln(r.pts)}" fill="none" stroke="#ffe600" stroke-width="${f * .5}" stroke-linecap="round" stroke-dasharray=".01 ${f * 1.2}"/>` : ''}${qrs.map(i => `<rect x="${d.v[i][0] - f * .62}" y="${d.v[i][1] - f * .62}" width="${f * 1.24}" height="${f * 1.24}" rx="${f * .36}" fill="#ffe600" stroke="#1d2351" stroke-width="${f * .14}"/>`).join('')}${d.bld.filter(b => b.n && [A, B].every(p => Math.hypot(d.v[p.i][0] - mid(b.r[0])[0], d.v[p.i][1] - mid(b.r[0])[1]) > f * 5)).map(b => label(mid(b.r[0]), b.n, b.o)).join('')}${d.z ? label(mid(d.z[0]), 'Đang xây dựng') : ''}${compass}${pin(A, '#1d2351', '#fff', 'Từ')}${pin(B, '#ffe600', '#222', 'Tới')}</svg>`;
+  $('#v-ban-do-that').innerHTML = menu('campus', CAMPUS.map((c, i) => [String(i), c.name.replace('Bệnh viện ', ''), I.hos]), String(cam.k), 'Chọn bệnh viện') + `<div class="two"><div class="card stack"><h2>${d.name}</h2><label class="pickrow"><span>Từ</span><select class="field" id="ca">${opt(cam.a)}</select></label><label class="pickrow"><span>Tới</span><select class="field" id="cb">${opt(cam.b)}</select></label>
+  ${r ? `<div><p class="num">${r.m} m</p><p class="distance" style="margin:0">${mins(r.m / SPEED).replace('khoảng', 'Khoảng')} đi bộ</p></div><details><summary>Xem từng chặng ${I.next}</summary><ol class="list" style="margin-top:4px">${r.legs.map(l => `<li class="item"><span class="dot">${mark(l.t)}</span><span>${T[l.t]}</span><span class="d">${Math.max(5, Math.round(l.m / 5) * 5)} m</span></li>`).join('')}</ol></details>` : '<p class="slate">Chọn hai nơi khác nhau.</p>'}</div>
+  <div class="stack"><div class="card mapcard">${svg}</div><div class="facts"><div><b>${d.bld.length}</b>khối nhà</div><div><b>${(d.m / 1000).toFixed(2).replace('.', ',')} km</b>lối đi nội viện</div><div><b>${qrs.length}</b>chỗ dán mã QR</div></div><p class="fine">© OpenStreetMap contributors, lấy ngày 16/12/2026. ${CHECK[d.id]} Bệnh viện chưa xác nhận, không dùng để đi thật.</p></div></div>`;
 }
 
 /* ---------- Hộp thoại ---------- */
@@ -374,72 +411,68 @@ function paper() {
   const st = S.started ? S.steps.slice(Math.min(S.i, S.steps.length - 1)) : S.steps.slice(1); let from = S.loc || 'intake';
   const li = st.map((s, k) => {
     const to = cfg.place[s.svc], r = route(from, to, { wheel: S.wheel, blocked: cfg.closed }); from = to;
-    return `<li style="--z:${ZONE[PLACES[to].zone]}"><b>${k + 1}. ${PLACES[to].name}</b>, ${where(to)}. ${s.label}<p>${r ? (r.legs.length ? r.legs.map(l => l.text).join(' ') : 'Ở ngay phòng này.') : 'Nhờ nhân viên đưa đi.'}</p></li>`;
+    return `<li style="--z:${ZONE[PLACES[to].zone]}"><b>${k + 1}. ${PLACES[to].name}</b>, ${s.label}<p>${r ? (r.legs.length ? r.legs.map(l => l.text).join(' ') : 'Ở ngay phòng này.') : 'Nhờ nhân viên đưa đi.'}</p></li>`;
   }).join('');
-  dialog('Phiếu hành trình giấy', `<div class="paper"><div class="ph"><div><h2>Phiếu hành trình</h2><span>Dành cho người không dùng điện thoại</span></div><span class="mono"><b>${CODE}</b></span></div><ol>${li}</ol><p class="small">Đi theo vạch sơn sàn cùng màu với khu. Khi không chắc đường, đưa phiếu này cho bảo vệ hoặc Quầy hỗ trợ người bệnh ở Sảnh A.</p></div>`, true);
+  dialog(`Phiếu hành trình ${CODE}`, `<div class="paper"><ol>${li}</ol><p class="fine">Không chắc đường, đưa phiếu này cho bảo vệ hoặc quầy hỗ trợ ở Sảnh A.</p></div>`, true);
 }
-const posters = () => dialog(`${QRS.length} mã QR dán tại điểm rẽ`, `<div class="posters">${QRS.map(id => `<article class="poster" style="--z:${ZONE[PLACES[id].zone]}"><header><small>Bạn đang ở</small><b>${PLACES[id].name}</b></header>${qrSVG(qrLink(id))}<p>Quét bằng camera điện thoại để biết đường đi tiếp. Không có điện thoại, hỏi Quầy hỗ trợ ở Sảnh A.</p></article>`).join('')}</div>`, true);
+const posterList = () => QRS.map(id => `<article class="poster" style="--z:${ZONE[PLACES[id].zone]}"><header><small>Bạn đang ở</small><b>${PLACES[id].name}</b></header>${qrSVG(qrLink(id))}<p>Quét để biết đường đi tiếp</p></article>`).join('');
+const posters = () => dialog(`${QRS.length} mã QR dán tại ngã rẽ`, `<div class="posters">${posterList()}</div>`, true);
 function join() {
   if (!live.room) live.join([...crypto.getRandomValues(new Uint8Array(16))].map(x => (x % 36).toString(36)).join(''), 'h');
-  dialog('Mở trên điện thoại', `<div class="join">${qrSVG(qrLink('gate', live.room))}<div class="stack"><h2>Quét bằng camera điện thoại</h2><p>Điện thoại mở màn hình của người bệnh tại cổng chính. Chấm xanh có số trên bản đồ là điện thoại đang thử.</p><p>Khi bệnh viện đổi phòng ở trang này, điện thoại nhận đường mới ngay.</p><p class="small">Điện thoại chỉ gửi mã vị trí và một số ngẫu nhiên, qua dịch vụ công cộng ntfy.sh.</p></div></div>`); side();
+  dialog('Mở trên điện thoại', `<div class="join">${qrSVG(qrLink('gate', live.room))}<div class="stack"><h2 class="turn-heading">Quét bằng camera</h2><p class="distance" style="margin:0">Điện thoại của bạn hiện thành chấm xanh trên sơ đồ.</p><p class="fine">Chỉ gửi mã vị trí và một số ngẫu nhiên, qua ntfy.sh.</p></div></div>`); if (view !== 'mo-phong') go('mo-phong', true); else simbar();
 }
 
 /* ---------- Kịch bản chạy tự động ---------- */
 const STORY = [
-  ['Người bệnh vừa lấy phiếu tại quầy tiếp nhận.', () => { S = fresh(); S.loc = 'intake'; tab = 'staff'; }],
-  ['Quét phiếu khám. Nơi cần đến hiện ra ngay: phòng 205.', () => ticket()],
-  ['Mỗi lần chỉ một chặng. Tới giữa sảnh, quét mã.', () => scan('lobby')],
-  ['Tới ngã ba, ứng dụng bảo rẽ trái sang khu B.', () => scan('junction')],
-  ['Người bệnh đi nhầm sang khu C và quét mã ở đó.', () => scan('labC')],
-  ['Đường mới bắt đầu từ chỗ đang đứng, không phải quay về sảnh.', () => scan('junction')],
-  ['Tới thang máy khu B.', () => scan('liftB1')],
-  ['Ra khỏi thang ở tầng 2.', () => scan('liftB2')],
-  ['Vào hành lang B2.', () => scan('hallB2')],
-  ['Tới đúng phòng 205.', () => arrive()],
-  ['Khám xong, bác sĩ cho lấy máu và siêu âm.', () => { finish(); S.picks = ['blood', 'imaging']; }],
-  ['Hành trình thêm hai phòng mới và lượt quay lại gặp bác sĩ.', () => { confirmOrders(); S.view = 'journey'; }],
-  ['Đường tới phòng lấy máu C2.', () => { S.view = 'route'; }],
-  ['Lấy máu xong.', () => { ['hallB2', 'liftB2', 'liftB1', 'junction', 'labC'].forEach(scan); arrive(); }],
-  ['Cùng lúc, bệnh viện dời phòng siêu âm từ C1 lên 203.', () => { finish(); setCfg({ svc: 'imaging', to: 'r203' }); }],
-  ['Đường đi đổi theo ngay. Không phải in lại mã nào.', () => { scan('labC'); scan('junction'); }],
-  ['Siêu âm xong, quay lại phòng 205 đọc kết quả.', () => { scan('liftB1'); scan('liftB2'); arrive(); finish(); }],
-  ['Thanh toán, nhận thuốc và ra về.', () => { for (let k = 0; k < 3; k++) { arrive(); finish(); } }]
+  ['Vừa lấy phiếu ở quầy tiếp nhận', () => { S = fresh(); S.loc = 'intake'; }],
+  ['Quét phiếu: cần tới phòng 205', () => ticket()],
+  ['Mỗi lần chỉ một chặng', () => scan('lobby')],
+  ['Tới ngã ba: rẽ trái', () => scan('junction')],
+  ['Đi nhầm sang khu C', () => scan('labC')],
+  ['Chỉ lại từ đúng chỗ đang đứng', () => scan('junction')],
+  ['Tới thang máy', () => scan('liftB1')],
+  ['Lên tầng 2', () => scan('liftB2')],
+  ['Vào hành lang B2', () => scan('hallB2')],
+  ['Tới đúng phòng 205', () => arrive()],
+  ['Bác sĩ cho lấy máu và siêu âm', () => { finish(); S.hand = true; S.picks = ['blood', 'imaging']; }],
+  ['Lịch khám có thêm ba bước', () => { confirmOrders(); S.view = 'journey'; }],
+  ['Đường tới phòng lấy máu C2', () => { S.view = 'route'; }],
+  ['Lấy máu xong', () => { ['hallB2', 'liftB2', 'liftB1', 'junction', 'labC'].forEach(scan); arrive(); }],
+  ['Bệnh viện dời siêu âm từ C1 lên 203', () => { finish(); setCfg({ svc: 'imaging', to: 'r203' }); }],
+  ['Đường đi đổi theo, không in lại mã', () => { scan('labC'); scan('junction'); }],
+  ['Siêu âm xong, quay lại phòng 205', () => { scan('liftB1'); scan('liftB2'); arrive(); finish(); }],
+  ['Thanh toán, nhận thuốc, ra về', () => { for (let k = 0; k < 3; k++) { arrive(); finish(); } }]
 ];
-const story = { i: -1, timer: null, on: false, speed: Math.max(800, +(params.get('tocdo') || 3200)) };
+const story = { i: -1, timer: null, on: false, speed: Math.max(800, +(params.get('tocdo') || 3400)) };
 function storyGo(i) {
   clearTimeout(story.timer); i = Math.max(0, Math.min(STORY.length - 1, i));
   if (i <= story.i) { cfgReset(true); story.i = -1; }
   for (let k = story.i + 1; k <= i; k++) STORY[k][1]();
-  story.i = i; const end = i === STORY.length - 1; if (end) story.on = false;
-  $('#cap').hidden = false; document.body.classList.add('story'); $('#cap span').textContent = STORY[i][0]; $('[data-act=storytoggle]').textContent = end ? 'Xem lại' : story.on ? 'Tạm dừng' : 'Chạy tiếp'; render();
-  if (story.on) story.timer = setTimeout(() => storyGo(story.i + 1), story.speed);
+  story.i = i; if (i === STORY.length - 1) story.on = false;
+  render(); if (story.on) story.timer = setTimeout(() => storyGo(story.i + 1), story.speed);
 }
-function storyEnd() { clearTimeout(story.timer); story.on = false; story.i = -1; $('#cap').hidden = true; document.body.classList.remove('story'); }
+function storyEnd() { clearTimeout(story.timer); story.on = false; story.i = -1; }
 function cfgReset(quiet) {
   for (const k in SERVICES) { if (cfg.place[k] !== SERVICES[k].place) { cfg.place[k] = SERVICES[k].place; if (!quiet) live.send({ k: 'c', svc: k, to: SERVICES[k].place }); } }
   cfg.closed.forEach(lane => { if (!quiet) live.send({ k: 'c', lane, off: false }); }); cfg.closed = []; cfg.history = []; cfg.last = null; proof = null; S.news = null;
 }
 
 /* ---------- Vẽ và điều phối ---------- */
-let view = 'mo-phong';
+let view = 'dau';
+const VIEWS = { dau: start, 'mo-phong': () => { const r = S.view === 'done' ? null : way(); $('#map').innerHTML = baseMap() + wayMap(r) + marks(r) + you(S.loc) + peersMap(); simbar(); }, 'benh-vien': hospital, 'ban-do-that': campus, 'tieu-chuan': standards };
 function render() {
-  const ph = $('#phone'), key = [S.view, S.loc, S.i, S.off].join(), y = ph.dataset.k === key && $('.scr', ph) ? $('.scr', ph).scrollTop : 0, q = ph.dataset.k === key && $('#q') ? $('#q').value : '';
-  ph.classList.toggle('lg', S.large); ph.innerHTML = (V[S.view] || V.home)(); ph.dataset.k = key; $('.scr', ph).scrollTop = y; if (q && $('#q')) { $('#q').value = q; showFind(q); }
-  if (patient) save();
-  else {
-    if (view === 'mo-phong') { $('#map').innerHTML = baseMap() + (heatOn ? heatMap() : '') + (S.view === 'done' ? '' : wayMap(way())) + marks() + you(S.loc) + peersMap(); side(); const h = $('[data-act=heat]'); h.setAttribute('aria-pressed', heatOn); h.classList.toggle('go', heatOn); }
-    if (view === 'benh-vien') hospital();
-    if (view === 'ban-do-that') campus();
-  }
+  const ph = $('#phone'), g = goal(), key = [S.view, S.loc, S.i, S.off, S.hand, g && g.place].join(), same = ph.dataset.k === key, y = same && $('.screen', ph) ? $('.screen', ph).scrollTop : 0, q = same && $('#q') ? $('#q').value : '';
+  ph.classList.toggle('lg', S.large); ph.classList.toggle('fresh', !same); ph.innerHTML = (V[S.view] || V.home)(); ph.dataset.k = key; $('.screen', ph).scrollTop = y; if (q && $('#q')) { $('#q').value = q; showFind(q); }
+  if (patient) save(); else VIEWS[view]();
   say();
 }
 function go(v, push) {
-  if (!['mo-phong', 'benh-vien', 'ban-do-that', 'tieu-chuan'].includes(v)) v = 'mo-phong';
+  if (!VIEWS[v]) v = 'dau';
   if (v !== 'mo-phong' && story.i >= 0) storyEnd();
-  view = v; $$('.view').forEach(e => { e.hidden = e.id !== 'v-' + v; }); $$('.nav button').forEach(b => b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  if (v === 'tieu-chuan') standards(); if (push) history.replaceState(null, '', location.pathname + location.search + '#' + v); render(); scrollTo(0, 0);
+  view = v; document.body.className = 'body-' + v; $$('.view').forEach(e => { e.hidden = e.id !== 'v-' + v; }); $$('.nav button').forEach(b => b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (push) history.replaceState(null, '', location.pathname + location.search + '#' + v); render(); scrollTo(0, 0);
 }
-const KEY = 'loi-kham-3';
+const KEY = 'loi-kham-4', SEEN = 'loi-kham-da-xem';
 function save() { try { const { ocr, log: _, ...k } = S; localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), S: k, p: live.room })); } catch (_) { } }
 function restore() {
   try {
@@ -451,22 +484,23 @@ function restore() {
 // Trả về false: không cần vẽ lại
 const ACT = {
   scan: d => scan(d.id), arrive, finish, ticket: () => ticket(), confirm: confirmOrders,
-  orders: () => { S.view = 'orders'; S.ocr = null; S.picks = []; },
+  start: () => { S.first = false; try { localStorage.setItem(SEEN, '1'); } catch (_) { } ACT.back(); },
+  nav: d => { S.first = false; if (d.id === 'home') return ACT.back(); if (d.id === 'orders') return ACT.orders(); S.view = d.id; S.fl = 0; },
+  orders: () => { S.view = 'orders'; S.ocr = null; S.hand = false; S.picks = []; }, hand: () => { S.hand = true; S.picks = []; },
   noorder: () => { S.ordered = true; next(); },
   pick: d => { S.picks = ['ecg', 'blood', 'imaging'].filter(k => S.picks.includes(k) !== (k === d.id)); },
-  where: () => { S.view = 'where'; }, more: () => { S.view = 'more'; }, wrong: () => { S.view = 'wrong'; }, liveinfo: () => { S.view = 'info'; },
-  back: () => { const g = goal(); S.view = g ? (S.loc === g.place ? 'arrived' : 'route') : 'home'; },
-  journey: () => { if (S.view === 'journey') ACT.back(); else S.view = 'journey'; }, wheel: () => { S.wheel = !S.wheel; },
-  help: () => { S.view = 'help'; signal(S.loc); log('Người bệnh nhờ nhân viên tới đón.', 'x'); },
+  floor: d => { S.fl = +d.id; }, liveinfo: () => { S.view = 'info'; },
+  back: () => { const g = goal(); S.view = g ? (S.loc === g.place ? 'arrived' : 'route') : S.started ? 'done' : 'home'; },
+  wheel: () => { S.wheel = !S.wheel; },
+  staff: () => { S.view = 'staff'; signal(S.loc); log('Người bệnh gọi nhân viên.', 'x'); },
   report: d => { S.reports.unshift({ text: d.id, at: S.loc, t: S.t }); signal(S.loc); log('Báo chỉ dẫn sai: ' + d.id.charAt(0).toLowerCase() + d.id.slice(1) + '.', 'x'); S.view = 'thanks'; },
   goto: d => { const p = cfg.place[d.id] || d.id; S.goal = { svc: d.id, place: p, label: SERVICES[d.id] ? SERVICES[d.id].label : 'Nơi bạn cần tới' }; S.view = S.loc === p ? 'arrived' : 'route'; },
   large: () => { S.large = !S.large; }, speak: () => { S.speak = !S.speak; if (!S.speak && window.speechSynthesis) speechSynthesis.cancel(); },
-  reset: () => { if (!patient) storyEnd(); cfgReset(patient); const loc = patient ? S.loc : null; S = fresh(); S.loc = loc; heatOn = false; },
-  heat: () => { heatOn = !heatOn; tab = heatOn ? 'heat' : 'staff'; }, tab: d => { tab = d.id; },
-  campus: d => { cam.k = +d.id; cam.a = 2; cam.b = cam.k ? 4 : 3; }, liveoff: () => { live.leave(); ACT.back(); }, cfgreset: () => cfgReset(),
-  story: () => { go('mo-phong'); story.i = -1; story.on = true; cfgReset(true); storyGo(0); return false; },
-  storynext: () => { storyGo(story.i + 1 > STORY.length - 1 ? story.i : story.i + 1); return false; }, storyprev: () => { story.on = false; storyGo(story.i - 1); return false; },
-  storytoggle: () => { if (story.i >= STORY.length - 1) return ACT.story(); story.on = !story.on; if (story.on) storyGo(story.i + 1); else { clearTimeout(story.timer); $('[data-act=storytoggle]').textContent = 'Chạy tiếp'; } return false; }, storyend: storyEnd,
+  reset: () => { if (!patient) storyEnd(); cfgReset(patient); const loc = patient ? S.loc : null; S = { ...fresh(), loc, large: S.large, speak: S.speak }; },
+  hos: d => { hos = d.id; }, law: d => { law = d.id; }, campus: d => { cam.k = +d.id; cam.a = 2; cam.b = cam.k ? 4 : 3; }, liveoff: () => { live.leave(); ACT.back(); }, cfgreset: () => cfgReset(),
+  story: () => { if (view !== 'mo-phong') go('mo-phong', true); story.i = -1; story.on = true; cfgReset(true); storyGo(0); return false; },
+  storynext: () => { storyGo(Math.min(story.i + 1, STORY.length - 1)); return false; }, storyprev: () => { story.on = false; storyGo(story.i - 1); return false; },
+  storytoggle: () => { if (story.i >= STORY.length - 1) return ACT.story(); story.on = !story.on; if (story.on) storyGo(story.i + 1); else { clearTimeout(story.timer); simbar(); } return false; }, storyend: storyEnd,
   sample: () => { fetch('mau/phieu-chi-dinh.png').then(r => r.blob()).then(readSlip); return false; }, mic: (_, b) => { listen(b); return false; },
   paper: () => { paper(); return false; }, posters: () => { posters(); return false; }, join: () => { join(); return false; }, close: () => { $('#dlg').close(); return false; },
   print: () => { document.body.classList.add('pr'); window.print(); document.body.classList.remove('pr'); return false; },
@@ -482,27 +516,30 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'cam' && t.files[0]) return readSlip(t.files[0]);
   if (t.id === 'ca' || t.id === 'cb') { cam[t.id === 'ca' ? 'a' : 'b'] = +t.value; return campus(); }
-  if (t.dataset.svc || t.dataset.close) { const b = { place: { ...cfg.place }, closed: cfg.closed.slice() }; const n = cfg.history.length; setCfg(t.dataset.svc ? { svc: t.dataset.svc, to: t.value } : { lane: t.dataset.close, off: t.checked }); if (cfg.history.length > n) recompute(b); render(); }
+  if (t.dataset.svc || t.dataset.close) { const b = { place: { ...cfg.place }, closed: cfg.closed.slice() }, n = cfg.history.length; setCfg(t.dataset.svc ? { svc: t.dataset.svc, to: t.value } : { lane: t.dataset.close, off: t.checked }); if (cfg.history.length > n) recompute(b); render(); }
 });
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.qm')) { e.preventDefault(); scan(e.target.dataset.id); return render(); }
   if (patient || story.i < 0 || /INPUT|SELECT/.test(e.target.tagName) || $('#dlg').open) return;
   if (e.key === 'ArrowRight') { clearTimeout(story.timer); story.on = false; ACT.storynext(); } else if (e.key === 'ArrowLeft') ACT.storyprev();
 });
-addEventListener('hashchange', () => { if (patient) location.href = './' + location.hash; else go(location.hash.slice(1)); });
+addEventListener('hashchange', () => { if (!patient) go(location.hash.slice(1)); else if (location.search) location.href = './' + location.hash; else location.reload(); });
 
 /* ---------- Khởi động ---------- */
-document.body.classList.toggle('pt', patient);
 if (patient) {
+  document.body.className = 'pt'; $('#v-mo-phong').hidden = false;
   const d = restore(), p = params.get('p'), room = p === '1' ? STAGE : p || (d && d.p); if (room) live.join(room, 'p');
   const at = params.get('tai');
   if (at && PLACES[at] && PLACES[at].qr) { scan(at); const u = new URL(location); u.searchParams.delete('tai'); u.searchParams.set('nb', '1'); history.replaceState(null, '', u); }
+  let seen = null; try { seen = localStorage.getItem(SEEN); } catch (_) { }
+  if (!seen && !goal()) { S.first = true; S.view = 'guide'; }
   render();
 } else {
+  const old = location.hash === '#tuyen-thi-diem'; // đường dẫn cũ trong hồ sơ
   if (params.get('p') === '1') live.join(STAGE, 'h');
-  go(location.hash.slice(1));
-  if (location.hash === '#tuyen-thi-diem') { ticket(); render(); } // đường dẫn cũ trong hồ sơ
+  if (old) ticket();
+  go(old || (live.room && !location.hash) ? 'mo-phong' : location.hash.slice(1));
   if (params.has('chay')) ACT.story();
 }
-window.__lk = { get S() { return S; }, cfg, live, STORY, storyGo, scan, setCfg, render, go, find };
+window.__lk = { get S() { return S; }, cfg, live, STORY, story, storyGo, scan, setCfg, render, go, find, act: (a, d) => { if (ACT[a](d || {}) !== false) render(); }, V };
 })();

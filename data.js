@@ -121,7 +121,8 @@
       const side = n > 2 ? turnOf(dir(e.pts[n - 3], e.pts[n - 2]), last) : turn;
       h = last;
       const t = e.tpl.replace('{T}', TURN[turn]).replace('{S}', SIDE[side]);
-      return { ...e, turn: /\{S\}/.test(e.tpl) ? (turn === 'straight' ? side : turn) : turn, text: cap(t) + '.' };
+      const s = /\{S\}/.test(e.tpl);
+      return { ...e, go: turn, side: s ? side : null, turn: s && turn === 'straight' ? side : turn, text: cap(t) + '.' };
     });
     return { from, to, legs: out, nodes: [from, ...out.map(e => e.to)], m: out.reduce((s, e) => s + e.m, 0), s: out.reduce((s, e) => s + e.cost, 0) };
   }

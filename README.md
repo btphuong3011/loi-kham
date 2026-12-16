@@ -6,19 +6,18 @@ Nguyên mẫu web đưa người bệnh ngoại trú tới đúng phòng theo t�
 
 ## Xem nhanh
 
-- Trên máy tính, bấm **Chạy tự động** để xem trọn một buổi khám. Phím mũi tên phải và trái để đi từng bước.
-- Trên điện thoại, mở đường dẫn ở trên hoặc bấm **Mở trên điện thoại** rồi quét mã. Màn hình máy tính hiện vị trí của điện thoại đang thử.
+- Trên máy tính, bấm **Xem một buổi khám** ở trang đầu. Phím mũi tên phải và trái để đi từng bước.
+- Trên điện thoại, mở đường dẫn ở trên. Muốn nối với màn hình máy tính, bấm **Mở trên điện thoại** rồi quét mã.
 
 ## Có gì trong nguyên mẫu
 
 | Phần | Nội dung |
 | --- | --- |
-| Mô phỏng buổi khám | Quét phiếu, chỉ từng chặng, chỉ lại khi đi nhầm, tránh bậc thềm, chữ to, đọc to, tìm nơi cần đến bằng chữ hoặc giọng nói |
-| Đọc phiếu chỉ định | Chụp phiếu, ứng dụng nhận ra dịch vụ và thêm vào hành trình sau khi người bệnh xác nhận. Ảnh được xử lý ngay trong trình duyệt |
-| Bệnh viện cập nhật | Dời phòng hoặc tạm đóng lối đi, mọi lộ trình tự tính lại, không phải in lại mã QR |
-| Bản đồ thật | Khuôn viên Bệnh viện Thống Nhất và Bệnh viện Chợ Rẫy dựng từ OpenStreetMap |
-| Tiêu chuẩn và lợi ích | Đối chiếu với tiêu chuẩn 1.1.1 của TCCS 01:2026/BYT, ước tính thời gian chỉ đường mỗi ngày |
-| Phiếu hành trình giấy | Dành cho người không dùng điện thoại |
+| Người bệnh | Bốn mục: Chỉ đường, Bản đồ, Lịch khám, Trợ giúp. Mỗi màn hình một việc và một nút chính. Có chữ to, đọc to, tránh bậc thềm, tìm phòng bằng chữ hoặc giọng nói |
+| Phiếu chỉ định | Chụp phiếu, ứng dụng nhận ra dịch vụ và thêm vào lịch khám sau khi người bệnh xác nhận. Ảnh được xử lý ngay trong trình duyệt |
+| Bệnh viện | Dời phòng, đóng lối đi, điểm hay lạc, hỗ trợ người bệnh, in mã QR. Đổi phòng không phải in lại mã |
+| Bản đồ thật | Khuôn viên Bệnh viện Thống Nhất và Bệnh viện Chợ Rẫy dựng từ OpenStreetMap, đối chiếu ảnh vệ tinh |
+| Tiêu chuẩn | Đối chiếu với tiêu chuẩn 1.1.1 của TCCS 01:2026/BYT, ước tính thời gian chỉ đường mỗi ngày |
 
 ## Tuyến thí điểm đề xuất
 
@@ -27,7 +26,7 @@ Một tuyến từ quầy tiếp nhận tới phòng khám đầu tiên, trong m
 ## Dữ liệu và quyền riêng tư
 
 - Bệnh viện mẫu, phiếu khám và nhật ký là dữ liệu giả lập. Nguyên mẫu không nối với hệ thống thông tin bệnh viện.
-- Hai khuôn viên thật lấy từ dữ liệu © OpenStreetMap contributors (ODbL) ngày 16/12/2026. Các bệnh viện chưa tham gia và chưa xác nhận sơ đồ. Không dùng để đi thật.
+- Hai khuôn viên thật lấy từ dữ liệu © OpenStreetMap contributors (ODbL) ngày 16/12/2026, đối chiếu ảnh vệ tinh Esri World Imagery chụp ngày 15/3/2026. Bệnh viện Thống Nhất có hai khu đang xây dựng, các khối nhà và lối đi không còn trên ảnh đã được bỏ. Bệnh viện Chợ Rẫy còn thiếu ít nhất hai khối nhà ở góc đông bắc. Các bệnh viện chưa tham gia và chưa xác nhận sơ đồ. Không dùng để đi thật.
 - Khi nối điện thoại với màn hình trình chiếu, điện thoại chỉ gửi mã vị trí và một số ngẫu nhiên qua [ntfy.sh](https://ntfy.sh).
 - Không dùng khi cấp cứu. Hãy đến Khoa Cấp cứu hoặc gọi **115**.
 
@@ -39,6 +38,7 @@ Một tuyến từ quầy tiếp nhận tới phòng khám đầu tiên, trong m
 | `app.js`, `style.css` | Giao diện |
 | `campus.js` | Dữ liệu hai khuôn viên thật |
 | `tools/dung-ban-do.py` | Dựng khuôn viên một bệnh viện bất kỳ từ dữ liệu OpenStreetMap |
+| `tools/doi-chieu-ve-tinh.py` | Sửa khuôn viên Bệnh viện Thống Nhất theo ảnh vệ tinh |
 | `test/routing.test.js` | Kiểm thử 306 lộ trình, gồm lộ trình tránh bậc thềm và khi thang máy tạm đóng |
 
 Chạy kiểm thử: `node test/routing.test.js`. Chạy trên máy: `python -m http.server` rồi mở `http://localhost:8000`.

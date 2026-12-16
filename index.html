@@ -3,55 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b2239">
+<meta name="theme-color" content="#1e225e">
 <meta name="description" content="Lối Khám đưa người bệnh ngoại trú tới đúng phòng theo từng bước khám. Nguyên mẫu dùng dữ liệu bệnh viện mẫu.">
 <title>Lối Khám</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='11' fill='%231c4f7a'/%3E%3Cpath d='M12 32V20l10-8 10 8v12' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='21' r='3' fill='%23f2b632'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='11' fill='%231e225e'/%3E%3Cpath d='M12 32V20l10-8 10 8v12' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='21' r='3.4' fill='%23ffe600'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand">
-    <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="11" fill="#1c4f7a"/><path d="M12 32V20l10-8 10 8v12" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/><circle cx="22" cy="21" r="3" fill="#f2b632"/></svg>
+  <button class="brand" type="button" data-view="dau" aria-label="Lối Khám, về trang đầu">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="11" fill="#fff"/><path d="M12 32V20l10-8 10 8v12" fill="none" stroke="#1d2351" stroke-width="3.4" stroke-linejoin="round"/><circle cx="22" cy="21" r="3.4" fill="#ffe600" stroke="#1d2351" stroke-width="1.6"/></svg>
     Lối Khám
-  </div>
-  <nav class="nav" aria-label="Các phần của nguyên mẫu">
-    <button type="button" data-view="mo-phong">Mô phỏng buổi khám</button>
-    <button type="button" data-view="benh-vien">Bệnh viện cập nhật</button>
+  </button>
+  <nav class="nav" aria-label="Các phần">
+    <button type="button" data-view="mo-phong">Người bệnh</button>
+    <button type="button" data-view="benh-vien">Bệnh viện</button>
     <button type="button" data-view="ban-do-that">Bản đồ thật</button>
-    <button type="button" data-view="tieu-chuan">Tiêu chuẩn và lợi ích</button>
+    <button type="button" data-view="tieu-chuan">Tiêu chuẩn</button>
   </nav>
-  <button class="act" type="button" data-act="join">Mở trên điện thoại</button>
+  <button class="tool-btn" type="button" data-act="join">Mở trên điện thoại</button>
 </header>
-<div class="cap" id="cap" hidden><span></span><button type="button" data-act="storyprev">Lùi</button><button type="button" data-act="storytoggle">Tạm dừng</button><button type="button" data-act="storynext">Tiếp</button><button type="button" data-act="storyend">Thoát</button></div>
 
 <main>
-  <section class="view sim" id="v-mo-phong">
+  <section class="view start" id="v-dau" hidden></section>
+  <section class="view sim" id="v-mo-phong" hidden>
     <div class="phone" id="phone" aria-label="Ứng dụng của người bệnh"></div>
-    <div class="board stack">
-      <div class="mapcard">
-        <svg id="map" viewBox="30 14 1152 518" role="img" aria-label="Sơ đồ bệnh viện mẫu hai tầng với mã QR, phòng khám và lộ trình của người bệnh"></svg>
-        <div class="mapbar">
-          <span><i style="background:var(--sign)"></i>Mã QR dán tại điểm rẽ, bấm để quét thử</span>
-          <span style="margin-left:auto" class="row">
-            <button class="btn s" type="button" data-act="heat" aria-pressed="false">Điểm hay lạc</button>
-            <button class="btn s" type="button" data-act="reset">Làm lại</button>
-            <button class="btn s yl" type="button" data-act="story">Chạy tự động</button>
-          </span>
-        </div>
-      </div>
-      <div class="card" id="side"></div>
+    <div class="stage">
+      <div class="cap" id="cap"></div>
+      <div class="card mapcard"><svg id="map" viewBox="30 14 1152 518" role="img" aria-label="Sơ đồ bệnh viện mẫu hai tầng"></svg></div>
+      <div class="bar" id="simbar"></div>
     </div>
   </section>
-  <section class="view" id="v-benh-vien" hidden></section>
-  <section class="view" id="v-ban-do-that" hidden></section>
-  <section class="view" id="v-tieu-chuan" hidden></section>
+  <section class="view split" id="v-benh-vien" hidden></section>
+  <section class="view split" id="v-ban-do-that" hidden></section>
+  <section class="view split" id="v-tieu-chuan" hidden></section>
 </main>
-<footer class="foot small">Nguyên mẫu dự thi “1.000 ý tưởng chăm sóc sức khỏe Việt” 2026. Bệnh viện mẫu, phiếu khám và nhật ký là dữ liệu giả lập. Không dùng khi cấp cứu: hãy đến Khoa Cấp cứu hoặc gọi 115.</footer>
-<dialog id="dlg"><div class="dh"><b></b><span class="row"><button class="btn s go" type="button" data-act="print">In</button><button class="btn s" type="button" data-act="close">Đóng</button></span></div><div class="db"></div></dialog>
+<footer class="foot">Nguyên mẫu dự thi, dùng bệnh viện mẫu và dữ liệu giả lập. Cấp cứu hãy gọi 115.</footer>
+<dialog id="dlg"><div class="dh"><b></b><span class="row"><button class="btn yl" type="button" data-act="print">In</button><button class="btn" type="button" data-act="close">Đóng</button></span></div><div class="db"></div></dialog>
 
 <script src="vendor/qrcode.js"></script>
 <script src="data.js"></script>
