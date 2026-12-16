@@ -124,7 +124,7 @@ function wayMap(r) {
   const g = PLACES[r.to];
   return s + `<g transform="translate(${g.x} ${g.y + (g.room ? 92 : 0)})"><path d="M0 0C-6-14-20-22-20-38a20 20 0 1 1 40 0C20-22 6-14 0 0z" fill="#ffe600" stroke="#1d2351" stroke-width="3"/><circle cy="-38" r="7" fill="#1d2351"/></g>`;
 }
-const you = id => { if (!id) return ''; const p = PLACES[id], y = p.room ? p.y + 62 : p.y; return `<circle class="pulse" cx="${p.x}" cy="${y}" r="18" fill="#1d2351"/><circle cx="${p.x}" cy="${y}" r="13" fill="#1d2351" stroke="#fff" stroke-width="4"/>`; };
+const you = id => { if (!id) return ''; const p = PLACES[id], y = p.room ? p.y + 62 : id === 'pharmacy' ? p.y + 30 : p.y; return `<circle class="pulse" cx="${p.x}" cy="${y}" r="18" fill="#1d2351"/><circle cx="${p.x}" cy="${y}" r="13" fill="#1d2351" stroke="#fff" stroke-width="4"/>`; };
 
 // Dữ liệu mẫu cho điểm hay lạc; lượt thử trên trang được cộng thêm vào
 const HEAT0 = { junction: 14, labC: 9, liftB1: 6, lobby: 5, hallB2: 3, pharmD: 3, cashier: 2, gate: 1, liftB2: 2 };
