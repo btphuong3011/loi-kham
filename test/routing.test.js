@@ -22,3 +22,10 @@ assert.strictEqual(route('r205', 'c1', { wheel: true, blocked: ['lift'] }), null
 assert.deepStrictEqual(readOrders('Điện tâm đồ; Tổng phân tích: công thức máu'), ['ecg', 'blood']);
 assert.deepStrictEqual(readOrders('Siêu âm tim qua thành ngực'), ['imaging']);
 console.log(JSON.stringify({ pairs, wheel, sentences, qr: ids.filter(i => PLACES[i].qr).length, places: ids.length, rooms: ROOMS.length }));
+
+// Thử các văn bản giả lập ở bước tách từ khóa.
+for (const line of ['Định lượng protein trong mẫu nước tiểu','Định lượng protein nước tiểu (mẫu ngẫu nhiên)','Không chỉ định X-quang','Hủy điện tim','Định lượng protein dịch não tủy']) assert.deepStrictEqual(readOrders(line), []);
+assert.deepStrictEqual(readOrders('Không chỉ định X-quang\nCông thức máu'), ['blood']);
+assert.deepStrictEqual(readOrders('Tổng phân tích tế bào máu (công thức máu)\nSiêu âm tim qua thành ngực'), ['blood','imaging']);
+assert.match(t('junction','r205',{heading:[-1,0]})[0], /đi thẳng/);
+assert.match(t('junction','r205',{heading:[0,-1]})[0], /rẽ trái/);

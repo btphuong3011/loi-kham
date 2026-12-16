@@ -1,52 +1,39 @@
-# Lối Khám
+# Lối Khám · Bản trình diễn chung kết 17.12.2026
 
-https://btphuong3011.github.io/loi-kham/
+[Mở Lối Khám](https://btphuong3011.github.io/loi-kham/). Nguyên mẫu dùng bệnh viện và phiếu giả lập để minh họa việc tìm đường khi đi khám ngoại trú.
 
-Nguyên mẫu web đưa người bệnh ngoại trú tới đúng phòng theo từng bước khám. Người bệnh quét mã QR dán tại ngã rẽ, điện thoại chỉ chặng đường tiếp theo từ đúng chỗ đang đứng. Không cài ứng dụng, không GPS, không lắp thiết bị phát sóng.
+- **Xem một buổi khám** để theo dõi hành trình từ quầy tiếp nhận. Có thể tạm dừng, lùi và đi tiếp.
+- **Thử đọc phiếu** để chạy nhận dạng chữ trên chính thiết bị, so với phiếu minh họa rồi xác nhận. Lịch mới sẽ hiển thị các chặng vừa thêm.
+- **Người bệnh** để tự thao tác. Chọn một ô mã QR trên sơ đồ để đổi vị trí. Khi quét QR có thông tin vị trí, điện thoại mở trực tiếp màn hình người bệnh.
+- **Bệnh viện** để thử dời phòng, đóng lối đi và kiểm tra tác động trên sơ đồ.
 
-## Xem nhanh
+## Chạy thử
 
-- Trên máy tính, bấm **Xem một buổi khám** ở trang đầu. Phím mũi tên phải và trái để đi từng bước.
-- Trên điện thoại, mở đường dẫn ở trên. Muốn nối với màn hình máy tính, bấm **Mở trên điện thoại** rồi quét mã.
+- Nếu đã có bộ trình diễn, mở trực tiếp tệp HTML số 05 trong Chrome trên máy tính. Tệp này chứa sẵn cả dữ liệu tiếng Việt và ảnh minh họa. Không cần cài thêm công cụ hay mở máy chủ.
+- Để xem chương trình từ mã nguồn, mở một cửa sổ lệnh trong thư mục chứa index.html. Chạy `python -m http.server 8000 --bind 127.0.0.1` rồi mở http://127.0.0.1:8000/. Dùng Ctrl+C để dừng.
+- Để tự đóng gói lại tệp ngoại tuyến bằng Python 3, chạy `python tools/dong-goi.py`. Tệp mới nằm trong thư mục dist. Nên giải nén mã nguồn trước khi chạy.
+- Chọn **Xem một buổi khám** để đi qua tình huống có sẵn, dùng phím trái, phải để lùi, tiến. Đoạn chọn dịch vụ trong tình huống này là minh họa chọn tay.
+- Để chạy nhận dạng ký tự thật trong trình duyệt, chọn **Người bệnh → Mở phiếu khám mẫu → Lịch khám → Thêm phiếu chỉ định → Dùng phiếu mẫu**. Đọc lại hai dịch vụ, chọn **Đúng rồi, chỉ đường** rồi mở lại **Lịch khám**. Ảnh nằm ở mau/phieu-chi-dinh.png.
+- Trong **Bệnh viện**, có thể đổi vị trí, đóng lối đi, xem dữ liệu mô phỏng và bản mã QR. Phản hồi và mã hỗ trợ chưa kết nối với bất kỳ nhân viên trực nào.
 
-## Có gì trong nguyên mẫu
+## Kiểm tra bằng Node.js
 
-| Phần | Nội dung |
-| --- | --- |
-| Người bệnh | Bốn mục: Chỉ đường, Bản đồ, Lịch khám, Trợ giúp. Mỗi màn hình một việc và một nút chính. Có chữ to, đọc to, tránh bậc thềm, tìm phòng bằng chữ hoặc giọng nói |
-| Phiếu chỉ định | Chụp phiếu, ứng dụng nhận ra dịch vụ và thêm vào lịch khám sau khi người bệnh xác nhận. Ảnh được xử lý ngay trong trình duyệt. Thử ngày 16/12/2026 trên 100 ảnh phiếu in máy do nhóm tạo (rõ, nghiêng, xéo, thiếu sáng, mờ): 96 ảnh đọc đúng hoàn toàn, 4 ảnh sai đều là ảnh mờ. Thêm 40 ảnh có dịch vụ ngoài danh sách: không ảnh nào bị nhận nhầm. Chưa thử với phiếu thật và chưa đọc được chữ viết tay |
-| Bệnh viện | Dời phòng, đóng lối đi, điểm hay lạc, hỗ trợ người bệnh, in mã QR. Đổi phòng không phải in lại mã |
-| Bản đồ thật | Khuôn viên Bệnh viện Thống Nhất và Bệnh viện Chợ Rẫy dựng từ OpenStreetMap, đối chiếu ảnh vệ tinh |
-| Tiêu chuẩn | Đối chiếu với tiêu chuẩn 1.1.1 của TCCS 01:2026/BYT, ước tính thời gian chỉ đường mỗi ngày |
+Trong thư mục chứa index.html, không cần cài gói bổ sung.
 
-## Tuyến thí điểm đề xuất
+- `node test/routing.test.js` kiểm tra 306 cặp khác nhau tính theo chiều đi, đường tránh bậc thềm, trường hợp đóng thang máy và một số câu chỉ dẫn. Có thêm tình huống không còn lối đi thích hợp. Phần kiểm tra tách từ khóa sử dụng chuỗi văn bản, tách riêng với nhận dạng ảnh.
+- `node test/qr.test.js` tạo ảnh số cho chín vị trí, giải mã rồi so với liên kết dự kiến. Chưa kiểm tra khả năng quét biển vật lý trong các điều kiện ánh sáng khác nhau.
+- Có thể kiểm tra thủ công bằng cách đi nhầm sang khu C trên đường tới phòng 205. Từ khu C quay lại ngã ba, người bệnh sẽ đi thẳng tới thang máy. Khi đổi siêu âm từ C1 tới 203, đích của chặng đó cần cập nhật theo.
 
-Một tuyến từ quầy tiếp nhận tới phòng khám đầu tiên, trong một buổi. Nhóm so sánh cách chỉ dẫn hiện có với cách có thêm Lối Khám trên cùng tuyến và cùng khung giờ. Chỉ số chính là thời gian từ lúc rời quầy tới đúng cửa phòng. Chỉ số phụ là số lượt hỏi đường và tỷ lệ tới đúng phòng ngay lần đầu.
+## Phạm vi và điều kiện sử dụng
 
-## Dữ liệu và quyền riêng tư
+Nguyên mẫu dùng bệnh viện giả lập. Dữ liệu mẫu và ảnh phiếu minh họa chưa cho phép kết luận về độ chính xác trên phiếu thật hoặc hiệu quả với người bệnh. Bản hiện tại thử nhận dạng chữ in tiếng Việt cho ba nhóm dịch vụ mẫu. Kết quả có thể thiếu hoặc thừa, người dùng cần đối chiếu. Phần mềm chưa hỗ trợ chữ viết tay. Không dùng để đi khám thực tế.
 
-- Bệnh viện mẫu, phiếu khám và nhật ký là dữ liệu giả lập. Nguyên mẫu không nối với hệ thống thông tin bệnh viện.
-- Hai khuôn viên thật lấy từ dữ liệu © OpenStreetMap contributors (ODbL) ngày 16/12/2026, đối chiếu ảnh vệ tinh Esri World Imagery chụp ngày 15/3/2026. Bệnh viện Thống Nhất có hai khu đang xây dựng, các khối nhà và lối đi không còn trên ảnh đã được bỏ. Bệnh viện Chợ Rẫy còn thiếu ít nhất hai khối nhà ở góc đông bắc. Các bệnh viện chưa tham gia và chưa xác nhận sơ đồ. Không dùng để đi thật.
-- Khi nối điện thoại với màn hình trình chiếu, điện thoại chỉ gửi mã vị trí và một số ngẫu nhiên qua [ntfy.sh](https://ntfy.sh).
-- Không dùng khi cấp cứu. Hãy đến Khoa Cấp cứu hoặc gọi **115**.
+Bản ngoại tuyến tắt ghép màn hình và nhập giọng nói. Tính năng đọc to tùy thuộc giọng đọc trên máy. Bản chạy bằng máy chủ có chế độ ghép qua ntfy.sh để trao đổi mã phiên, mã thiết bị ngẫu nhiên, vị trí, sự kiện và thay đổi trong mô phỏng. Dữ liệu phiên có thể được lưu cục bộ trong trình duyệt. Không dùng thông tin người bệnh thật. Chức năng nói trên trình duyệt có thể sử dụng dịch vụ bên ngoài tùy cài đặt thiết bị.
 
-## Mã nguồn
+## Dữ liệu bản đồ và thư viện
 
-| Tệp | Nội dung |
-| --- | --- |
-| `data.js` | Bệnh viện mẫu, thuật toán tìm đường, tách dịch vụ từ phiếu chỉ định |
-| `app.js`, `style.css` | Giao diện |
-| `campus.js` | Dữ liệu hai khuôn viên thật |
-| `tools/dung-ban-do.py` | Dựng khuôn viên một bệnh viện bất kỳ từ dữ liệu OpenStreetMap |
-| `doc-phieu.js` | Làm sạch ảnh phiếu trước khi đọc chữ |
-| `tools/doi-chieu-ve-tinh.py` | Sửa khuôn viên Bệnh viện Thống Nhất theo ảnh vệ tinh |
-| `test/routing.test.js` | Kiểm thử 306 lộ trình, gồm lộ trình tránh bậc thềm và khi thang máy tạm đóng |
+- Hai khuôn viên lấy từ dữ liệu [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL, ngày 16/12/2026. Nhóm đối chiếu ảnh Esri World Imagery ngày 15/3/2026. Thống Nhất có khu đang xây dựng, Chợ Rẫy còn thiếu một số khối nhà. Các bệnh viện chưa xác nhận sơ đồ và chưa tham gia thử nghiệm. Xem campus.js và thư mục tools.
+- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) của Kazuhiko Arase theo giấy phép MIT. [jsQR 1.4.0](https://github.com/cozmo/jsQR) dùng riêng cho kiểm thử theo Apache 2.0. Xem test/jsQR-LICENSE.txt.
+- [Tesseract.js](https://github.com/naptha/tesseract.js) 5.1.1 và [Tesseract.js-core](https://github.com/naptha/tesseract.js-core) 5.1.1 cùng dữ liệu tiếng Việt [@tesseract.js-data/vie](https://www.npmjs.com/package/@tesseract.js-data/vie) 1.0.0, bộ 4.0.0_best_int. Các tệp giấy phép đi kèm nằm trong vendor. Gói dùng cùng một bản nhận dạng trên máy cho hai chế độ.
 
-Chạy kiểm thử: `node test/routing.test.js`. Chạy trên máy: `python -m http.server` rồi mở `http://localhost:8000`.
-
-Thư viện: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0).
-
-## Các mốc
-
-- [`ban-nop-ho-so`](https://github.com/btphuong3011/loi-kham/tree/ban-nop-ho-so): bản nộp kèm hồ sơ.
-- [`ban-top-30`](https://github.com/btphuong3011/loi-kham/tree/ban-top-30): bản dùng ở vòng phỏng vấn.
+- [Be Vietnam Pro](https://github.com/bettergui/BeVietnamPro) từ @fontsource/be-vietnam-pro 5.3.1, SIL Open Font License. Xem vendor/be-vietnam-pro-OFL.txt.

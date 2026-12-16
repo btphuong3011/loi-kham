@@ -3,14 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1e225e">
+<meta name="theme-color" content="#123863">
 <meta name="description" content="Lối Khám đưa người bệnh ngoại trú tới đúng phòng theo từng bước khám. Nguyên mẫu dùng dữ liệu bệnh viện mẫu.">
 <title>Lối Khám</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='11' fill='%231e225e'/%3E%3Cpath d='M12 32V20l10-8 10 8v12' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='21' r='3.4' fill='%23ffe600'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1712b">
 </head>
 <body>
 <header class="top">
@@ -18,22 +15,114 @@
     <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="11" fill="#fff"/><path d="M12 32V20l10-8 10 8v12" fill="none" stroke="#1d2351" stroke-width="3.4" stroke-linejoin="round"/><circle cx="22" cy="21" r="3.4" fill="#ffe600" stroke="#1d2351" stroke-width="1.6"/></svg>
     Lối Khám
   </button>
-  <nav class="nav" aria-label="Các phần">
+  <button class="menu-toggle" type="button" data-act="togglemenu" aria-controls="sections" aria-expanded="false">Các mục <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+  <nav id="sections" class="nav" aria-label="Các phần">
     <button type="button" data-view="mo-phong">Người bệnh</button>
     <button type="button" data-view="benh-vien">Bệnh viện</button>
-    <button type="button" data-view="ban-do-that">Bản đồ thật</button>
+    <button type="button" data-view="ban-do-that">Khuôn viên</button>
     <button type="button" data-view="tieu-chuan">Tiêu chuẩn</button>
   </nav>
-  <button class="tool-btn" type="button" data-act="join">Mở trên điện thoại</button>
+  <button class="tool-btn" type="button" data-act="join"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>Mở trên điện thoại</button>
 </header>
 
+<template id="hall"><svg class="lobby" aria-hidden="true" viewBox="0 0 620 389" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="wing" x2=".7" y2="1"><stop stop-color="#fafefe"/><stop offset="1" stop-color="#c5e1f4"/></linearGradient>
+ <linearGradient id="blue" x2=".6" y2=".8"><stop stop-color="#3695D0"/><stop offset="1" stop-color="#135798"/></linearGradient>
+ <linearGradient id="floor" x2=".1" y2="1"><stop stop-color="#c4dcf3"/><stop offset=".68" stop-color="#fff"/><stop offset="1" stop-color="#f2f9ff"/></linearGradient>
+ <linearGradient id="gold" x2=".7" y2="1"><stop stop-color="#ffe078"/><stop offset="1" stop-color="#f6a50f"/></linearGradient>
+ <pattern id="grid" width="40" height="36.8" patternUnits="userSpaceOnUse"><path d="M0 0l40 18.4-40 18.4m40-36.8L0 18.4l40 18.4" fill="none" stroke="#99b8d2" opacity=".21"/></pattern>
+ <filter id="soft" x="-40%" width="180%" y="-100%" height="300%"><feGaussianBlur stdDeviation="8"/></filter>
+ <g id="plant">
+  <ellipse rx="20" ry="8" cx="-3" cy="1" fill="#346593" opacity=".12"/>
+  <path d="M-13-16h26L10-2Q0 6-10-2Z" fill="#b6d0e4"/><path d="M-5-14h18L10-2Q5 2-3 1Z" fill="#fff"/>
+  <ellipse rx="13" ry="5" cy="-16" fill="#92b3c8"/>
+  <path d="M0-17Q-24-21-18-36Q-8-39 0-17" fill="#389982"/>
+  <path d="M0-17Q-14-46-3-51Q9-40 0-17" fill="#166c70"/>
+  <path d="M0-17Q3-44 16-40Q24-28 0-17" fill="#4cba93"/>
+  <path d="M0-17Q12-34 21-25Q20-16 0-17" fill="#238679"/>
+ </g>
+ <g id="seat">
+  <path d="M1 0v-17h25V0M6-16v10" fill="none" stroke="#517390" stroke-width="3"/>
+  <rect y="-38" width="27" height="19" rx="4" fill="#32679a"/><path d="M0-19l-20 18h28l19-18" fill="#6fb6eb"/><path d="M-20-1V4H8l19-18v-5L8-1" fill="#366ea1"/>
+ </g>
+ <g id="glass">
+  <rect width="32" height="52" rx="1" fill="#fff"/>
+  <path d="M3 3h26v46H3z" fill="#89c5e9"/><path d="M3 27L26 3h3v11L3 41zm6 22 20-20v6L15 49" fill="#fff" opacity=".46"/>
+ </g>
+</defs>
+<path d="M25 247L312 112l292 135L313 380Z" fill="#4a86bb" opacity=".25" filter="url(#soft)"/>
+<path d="M26 217v16l284 134 287-134v-16" fill="#abc8df"/>
+<path d="M310 367l287-134v-16L310 351" fill="#81a8cc"/>
+<path d="M26 217L310 86l287 131-287 134Z" fill="url(#floor)"/>
+<path d="M26 217L310 86l287 131-287 134Z" fill="url(#grid)"/>
+<path d="M26 217L310 86l287 131" fill="none" stroke="#5289b6" stroke-width="17" opacity=".24" filter="url(#soft)"/>
+<!-- Hai dãy tường -->
+<path d="M26 217v-90L310-3l287 130v90L310 86Z" fill="#fff" transform="translate(0 6)"/>
+<path d="M26 217v-90L310-3l287 130-10 5L310 7 36 132v89Z" fill="#fafdff" transform="translate(0 7)"/>
+<path d="M26 217v-83l10 5v83" fill="#b6cfe3"/>
+<path d="M36 222v-83L310 14v82Z" fill="url(#wing)"/>
+<path d="M310 14l277 125v83L310 96Z" fill="#b7d6ee"/>
+<path d="M587 139l10-5v83l-10 5Z" fill="#95bdd9"/>
+<path d="M36 217L310 91l277 126" fill="none" stroke="#6693b7" stroke-width="6"/>
+<g transform="translate(36 139) skewY(-24.6)">
+ <path d="M0 7h274v49H0z" fill="#f8fcff"/>
+ <use href="#glass" x="13" y="11"/><use href="#glass" x="49" y="11"/><use href="#glass" x="85" y="11"/>
+ <path d="M146 1h123v79H146z" fill="url(#blue)"/>
+ <path d="M202 14h13v12h12v13h-12v12h-13V39h-12V26h12Z" fill="white"/>
+ <rect x="162" y="61" width="94" height="4" rx="2" fill="#92c8eb"/>
+</g>
+<g transform="translate(310 14) skewY(24.3)">
+ <use href="#glass" x="16" y="14"/><use href="#glass" x="52" y="14"/><use href="#glass" x="88" y="14"/>
+ <path d="M146 0h105v83H146z" fill="#e3f1fc"/>
+ <path d="M162 20h72v62h-72Z" fill="#204977"/><path d="M168 24h60v56h-60Z" fill="url(#blue)"/>
+ <path d="M198 24v56M168 59h60" stroke="#173b66" stroke-width="2"/>
+ <path d="M170 26h26v30h-26zm30 0h26v30h-26z" fill="#8ccbeb"/>
+ <path d="M194 53v10m8-10v10" stroke="white" stroke-width="2"/>
+ <rect x="172" y="-4" width="52" height="21" rx="4" fill="#134672"/>
+ <text x="198" y="12" text-anchor="middle" fill="white" font-weight="700" font-size="16">205</text>
+</g>
+<g transform="translate(346 132) skewY(24.6)"><use href="#seat"/><use href="#seat" x="31"/><use href="#seat" x="62"/></g>
+<use href="#plant" x="291" y="120"/>
+<use href="#plant" x="556" y="225"/>
+<use href="#plant" x="73" y="223"/>
+<!-- Lối đi được đánh dấu -->
+<path d="M238 318l108-50q12-5 0-11l-48-22q-11-5 0-10l69-32q10-5 20 0l29 13q9 5 19 0l56-26" stroke="#e9a016" stroke-width="18" fill="none" stroke-linejoin="round"/>
+<path d="M238 315l108-50q12-5 0-11l-48-22q-11-5 0-10l69-32q10-5 20 0l29 13q9 5 19 0l56-26" stroke="#ffca37" stroke-width="17" fill="none" stroke-linejoin="round"/>
+<path d="M276 294l14-1-5 7m26-22 14-1-5 7m6-34-6-8 15 1m-16-35 14-1-5 7m114-21 14-1-5 7" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="245" cy="312" rx="16" ry="8" fill="#fff"/><ellipse cx="245" cy="312" rx="10" ry="5" fill="#307dc2"/>
+<!-- Quầy tiếp nhận -->
+<g transform="translate(112 216)">
+ <path d="M0 7l94 43 45-20L39-15Z" fill="#3676a6" opacity=".2"/>
+ <path d="M-6-1v-37l92 42v37Z" fill="url(#blue)"/><path d="M86 41V4l40-18v36Z" fill="#224d7d"/>
+ <path d="M-10-40l95 43 44-20L33-61Z" fill="#fff"/><path d="M-10-40v6L85 9v-6Z" fill="#bcdbef"/><path d="M85 9V3l44-20v6Z" fill="#91bcd8"/>
+ <path d="M34-10h8v8h8v8h-8v8h-8V6h-8v-8h8Z" fill="white" transform="translate(0 -12) skewY(23)"/>
+ <path d="M18-54l35 16v-22L18-76Z" fill="#264669"/><path d="M32-58v13l6 3v-13" fill="#456989"/>
+ <path d="M76-19l15 7 13-6-15-7Z" fill="#97bad6"/><path d="M78-22l15 7 13-6-15-7Z" fill="#d6e7f9"/>
+</g>
+<use href="#plant" transform="translate(216 271) scale(.78)"/>
+<use href="#plant" transform="translate(425 287) scale(1.3)"/>
+<g transform="translate(374 270) skewY(-24.6)">
+ <path d="M0 0v-56" stroke="#426383" stroke-width="4"/><path d="M-23-52h44l8 9-8 9h-44z" fill="#2776ba"/><path d="M22-31h-44l-8 9 8 9h44z" fill="#0a477e"/>
+ <path d="M-11-43h22m-5-5 6 5-6 5m2 16h-22m5-5-6 5 6 5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linejoin="round"/>
+</g>
+<ellipse cx="456" cy="191" rx="21" ry="10" fill="#d78e17" opacity=".32"/>
+<ellipse cx="456" cy="190" rx="13" ry="6.3" fill="white"/>
+<g class="pin-float">
+ <path d="M456 188c-4-7-32-32-32-54a32 32 0 0 1 64 0c0 22-28 47-32 54Z" fill="url(#gold)" stroke="#fff" stroke-width="4"/>
+ <circle cx="456" cy="134" r="12" fill="#fff"/>
+</g>
+</svg></template>
 <main>
   <section class="view start" id="v-dau" hidden></section>
   <section class="view sim" id="v-mo-phong" hidden>
     <div class="phone" id="phone" aria-label="Ứng dụng của người bệnh"></div>
     <div class="stage">
       <div class="cap" id="cap"></div>
-      <div class="card mapcard"><svg id="map" viewBox="30 14 1152 518" role="img" aria-label="Sơ đồ bệnh viện mẫu hai tầng"></svg></div>
+      <div id="meter" hidden></div>
+      <div id="slip-stage" class="card" hidden></div>
+      <div class="card mapcard"><div class="level-switch" role="group" aria-label="Tầng hiển thị"><button type="button" data-act="maplevel" data-id="1">Tầng trệt</button><button type="button" data-act="maplevel" data-id="2">Tầng 2</button></div><svg id="map" viewBox="30 14 1152 518" role="img" aria-label="Sơ đồ bệnh viện mẫu hai tầng"></svg></div>
+      <p id="map-hint"></p>
       <div class="bar" id="simbar"></div>
     </div>
   </section>
@@ -45,9 +134,10 @@
 <dialog id="dlg"><div class="dh"><b></b><span class="row"><button class="btn yl" type="button" data-act="print">In</button><button class="btn" type="button" data-act="close">Đóng</button></span></div><div class="db"></div></dialog>
 
 <script src="vendor/qrcode.js"></script>
-<script src="data.js"></script>
+<script src="data.js?v=1712b"></script>
+<script src="vendor/tesseract.min.js"></script>
 <script src="doc-phieu.js"></script>
 <script src="campus.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=1712b"></script>
 </body>
 </html>

@@ -111,7 +111,7 @@
   function route(from, to, opt) {
     const legs = path(from, to, opt);
     if (!legs) return null;
-    let h = PLACES[from].face || N;
+    let h = opt?.heading || PLACES[from].face || N;
     const out = legs.map(e => {
       const n = e.pts.length;
       if (e.lift || e.stairs) { h = PLACES[e.to].face; return { ...e, turn: e.lift ? 'lift' : 'stairs', text: e.tpl + '.' }; }
@@ -159,11 +159,17 @@
     }
     return false;
   }
-  // Xét nghiệm nước tiểu không lấy máu: bỏ các dòng đó trước khi tìm chỉ định lấy máu
-  const urine = s => /\bnieu\b|nuoc tieu/.test(s) && !/\bmau\b/.test(s);
+  // "Mẫu" và "máu" đều thành "mau" khi bỏ dấu. Không suy diễn lấy máu
+  // từ chỉ định cho loại mẫu khác. Câu phủ định cần đối chiếu thủ công.
   function readOrders(raw) {
-    const all = plain(raw), noUrine = plain(String(raw).split('\n').filter(l => !urine(plain(l))).join('\n'));
-    return Object.keys(KEYS).filter(k => KEYS[k].some(w => near(k === 'blood' ? noUrine : all, w)));
+    const lines = String(raw).split(/[\r\n;]+/).map(plain).filter(Boolean);
+    const negative = /\b(khong|chua chi dinh|huy|tu choi|mien|ngung|bo qua|da huy|tam hoan)\b/;
+    const otherSample = /\b(nieu|nuoc tieu|dich nao tuy|dich mang|dich khop|nuoc bot|mau dam|mau phan|tinh dich)\b/;
+    const positive = lines.filter(l => !negative.test(l));
+    return Object.keys(KEYS).filter(k => positive.some(line => {
+      if (k === 'blood' && otherSample.test(line)) return false;
+      return KEYS[k].some(key => near(line, key));
+    }));
   }
 
   root.LK = { SPEED, PLACES, EDGES, ADJ, SERVICES, ROOMS, CLOSABLE, route, turnOf, dir, plain, readOrders };
