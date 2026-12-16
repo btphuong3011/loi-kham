@@ -143,8 +143,8 @@
   // Đọc phiếu chỉ định: so khớp từ khoá gần đúng trên chữ đã bỏ dấu
   const KEYS = {
     ecg: ['dien tim', 'dien tam do', 'ecg'],
-    blood: ['cong thuc mau', 'xet nghiem mau', 'sinh hoa mau', 'duong huyet', 'glucose', 'creatinin', 'cholesterol', 'lay mau'],
-    imaging: ['sieu am', 'x quang', 'xquang', 'chup phoi']
+    blood: ['dinh luong', 'do hoat do', 'te bao mau', 'cong thuc mau', 'xet nghiem mau', 'sinh hoa mau', 'huyet hoc', 'duong huyet', 'dong mau', 'nhom mau', 'dien giai do', 'glucose', 'hba1c', 'creatinin', 'cholesterol', 'triglycerid', 'acid uric', 'troponin', 'lay mau'],
+    imaging: ['sieu am', 'x quang', 'xquang', 'chup phoi', 'nguc thang']
   };
   const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
   function near(text, key) {

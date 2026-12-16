@@ -271,9 +271,9 @@ async function readSlip(blob) {
   const me = S.ocr = { src: c.toDataURL('image/jpeg', .7), title: 'Đang đọc phiếu', p: .04, n: 0 }; S.view = 'orders'; S.picks = []; render();
   onProgress = m => { me.p = m.status === 'recognizing text' ? Math.max(me.p, .4 + me.n * .3 + m.progress * .3) : Math.max(me.p, .05 + (m.progress || 0) * .3); const b = $('#phone .prog i'); if (b) b.style.width = Math.round(me.p * 100) + '%'; };
   // đọc hai lượt: bố cục tự động, rồi chữ rời rạc để không sót dòng nằm trong bảng có kẻ khung
-  const scanText = async () => { const w = await getWorker(); let t = ''; for (const psm of ['3', '11']) { await w.setParameters({ tessedit_pageseg_mode: psm }); t += '\n' + (await w.recognize(c)).data.text; me.n++; } return t; };
+  const scanText = async () => { const w = await getWorker(); let t = '', clean = c; try { clean = cleanSlip(bmp); } catch (_) { } const read = async (img, psm) => { await w.setParameters({ tessedit_pageseg_mode: psm }); t += '\n' + (await w.recognize(img)).data.text; }; for (const psm of ['3', '11']) { await read(clean, psm); me.n++; } if (!readOrders(t).length) await read(c, '3'); return t; };
   let text = null;
-  try { text = await Promise.race([scanText(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 45000))]); } catch (_) { }
+  try { text = await Promise.race([scanText(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 30000))]); } catch (_) { if (worker) { worker.terminate(); worker = null; } }
   if (S.ocr !== me) return; // người dùng đã rời màn hình này
   const got = text == null ? [] : readOrders(text); if (got.length) S.picks = got;
   S.ocr = { src: me.src, p: null, title: got.length ? `Có ${got.length} chỉ định, đúng chưa?` : 'Chưa đọc được, bạn chọn giúp' };
