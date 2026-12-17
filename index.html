@@ -7,7 +7,7 @@
 <meta name="description" content="Lối Khám đưa người bệnh ngoại trú tới đúng phòng theo từng bước khám. Nguyên mẫu dùng dữ liệu bệnh viện mẫu.">
 <title>Lối Khám</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='11' fill='%231e225e'/%3E%3Cpath d='M12 32V20l10-8 10 8v12' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='21' r='3.4' fill='%23ffe600'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=1712b">
+<link rel="stylesheet" href="style.css?v=1712c">
 </head>
 <body>
 <header class="top">
@@ -22,6 +22,7 @@
     <button type="button" data-view="ban-do-that">Khuôn viên</button>
     <button type="button" data-view="tieu-chuan">Tiêu chuẩn</button>
   </nav>
+  <button class="lang" type="button" data-act="lang" aria-label="Switch to English">EN</button>
   <button class="tool-btn" type="button" data-act="join"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>Mở trên điện thoại</button>
 </header>
 
@@ -134,10 +135,11 @@
 <dialog id="dlg"><div class="dh"><b></b><span class="row"><button class="btn yl" type="button" data-act="print">In</button><button class="btn" type="button" data-act="close">Đóng</button></span></div><div class="db"></div></dialog>
 
 <script src="vendor/qrcode.js"></script>
-<script src="data.js?v=1712b"></script>
+<script src="data.js?v=1712c"></script>
 <script src="vendor/tesseract.min.js"></script>
 <script src="doc-phieu.js"></script>
 <script src="campus.js"></script>
-<script src="app.js?v=1712b"></script>
+<script src="en.js"></script>
+<script src="app.js?v=1712c"></script>
 </body>
 </html>

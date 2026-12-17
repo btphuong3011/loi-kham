@@ -3,7 +3,7 @@ import re,base64
 p=Path(__file__).resolve().parent.parent
 (p/'dist').mkdir(exist_ok=True)
 def b64(f):return base64.b64encode((p/f).read_bytes()).decode()
-h=(p/'index.html').read_text(encoding='utf-8').replace('?v=1712b','').replace('<link rel="stylesheet" href="style.css">','<style>'+(p/'style.css').read_text(encoding='utf-8')+'</style>')
+h=(p/'index.html').read_text(encoding='utf-8').replace('?v=1712c','').replace('<link rel="stylesheet" href="style.css">','<style>'+(p/'style.css').read_text(encoding='utf-8')+'</style>')
 h=re.sub(r"vendor/[a-z0-9-]+\.woff2",lambda m:'data:font/woff2;base64,'+b64(m[0]),h)
 def inc(m):
   return '<script>\n'+(p/m[1]).read_text(encoding='utf8').replace('</script','<\\/script')+'\n</script>'

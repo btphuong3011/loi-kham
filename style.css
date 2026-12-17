@@ -375,3 +375,8 @@ body {background:#f3f8fc;line-height:1.48}
  .playing .stage>.mapcard{align-self:center}
 }
 @container (max-height:660px){.screen .list{gap:7px;margin-top:11px}.screen .item{min-height:55px;padding:8px 12px}.screen .item small{font-size:14px}.lg .screen .item small{font-size:17px}.screen .verify{font-size:14px;line-height:1.38}.screen .shot{gap:11px}.screen .shot .turn-heading{font-size:22px!important;line-height:1.33!important}.screen .shot img{height:74px}.screen .confirm-btn{margin-top:12px;min-height:53px}}
+.top .lang{min-width:46px;height:44px;padding:0 12px;border:1px solid #c9dcec;border-radius:13px;background:#fff;color:#155e92;font-size:14px;font-weight:700}
+.top .lang:hover{background:#eff7ff}
+#phone .tool-btn.lang{min-width:44px;justify-content:center;margin-right:auto}
+@media(max-width:860px){.top .lang{margin:0 14px 0 auto}}
+html[lang=en] #phone .tool-btn{padding:0 10px;gap:5px}

@@ -1,5 +1,6 @@
 (() => {
 'use strict';
+const L = window.LKLang || { on: false, t: x => x };
 const { PLACES, SERVICES, ROOMS, CLOSABLE, SPEED, route, turnOf, dir, plain, readOrders } = LK;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -139,7 +140,8 @@ function frame(body) {
   const on = S.first ? 'home' : TABOF[S.view] || 'home', linked = live.room && live.role === 'p';
   const lead = SUB[S.view] && !S.first && (S.loc || S.view !== 'where') ? `<button class="tool-btn lead" type="button" data-act="nav" data-id="${SUB[S.view]}">${I.prev}<span>Quay lại</span></button>`
     : linked ? `<button class="tool-btn lead" type="button" data-act="liveinfo" aria-label="Đang nối với màn hình trình chiếu">${I.phone}</button>` : '';
-  return `<div class="screen"><div class="controls-bar">${lead}<button class="tool-btn" type="button" data-act="large" aria-pressed="${S.large}">${I.large}<span>Chữ to</span></button><button class="tool-btn" type="button" data-act="speak" aria-pressed="${S.speak}">${I.speak}<span>Đọc to</span></button></div>${body}</div>
+  const lang = L.label && !lead.includes('data-act="nav"') ? `<button class="tool-btn lang" type="button" data-act="lang" aria-label="${L.hint()}">${L.label()}</button>` : '';
+  return `<div class="screen"><div class="controls-bar">${lead}${lang}<button class="tool-btn" type="button" data-act="large" aria-pressed="${S.large}">${I.large}<span>Chữ to</span></button><button class="tool-btn" type="button" data-act="speak" aria-pressed="${S.speak}">${I.speak}<span>Đọc to</span></button></div>${body}</div>
   <nav class="bottom-nav" aria-label="Các mục">${TABS.map(([k, t, i]) => `<button type="button" class="nav-btn" data-act="nav" data-id="${k}"${k === on ? ' aria-current="page"' : ''}>${i}<span class="nav-label">${t}</span></button>`).join('')}</nav>`;
 }
 const dest = (title, a, b, icon) => `<section class="destination-card"><div class="destination-main"><h1 class="room-title">${esc(title)}</h1>${a ? `<p class="dept-name">${esc(a)}</p>` : ''}${b ? `<p class="floor-zone">${esc(b)}</p>` : ''}</div><div class="room-icon-box">${icon}</div></section>`;
@@ -209,10 +211,11 @@ function say(force) {
   if (S.view === 'route' && r && r.legs.length) t = (S.off ? 'Bạn đang đi nhầm. ' : '') + r.legs[0].text + (r.legs[0].m ? ` ${r.legs[0].m} mét.` : '');
   else if (S.view === 'arrived' && goal()) t = 'Bạn đã tới đúng ' + PLACES[goal().place].name;
   else t = ($('#phone h2') || $('#phone .steps') || {}).textContent || '';
+  t = L.t(t);
   if (t === spoken && !force) return;
   spoken = t; speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(t); u.lang = 'vi-VN'; u.rate = .9;
-  const v = speechSynthesis.getVoices().find(x => /^vi/i.test(x.lang)); if (v) u.voice = v;
+  const u = new SpeechSynthesisUtterance(t); u.lang = L.on ? 'en-US' : 'vi-VN'; u.rate = .9;
+  const v = speechSynthesis.getVoices().find(x => (L.on ? /^en/i : /^vi/i).test(x.lang)); if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
 function scan(id) {
@@ -319,7 +322,7 @@ async function recognizeSlip(blob) {
 
 /* ---------- Tìm bằng chữ hoặc giọng nói ---------- */
 const SR = !window.LKOffline && (window.SpeechRecognition || window.webkitSpeechRecognition);
-const FIND = { exam: 'kham noi tim mach bac si', ecg: 'do dien tim dien tam do ecg', blood: 'lay mau xet nghiem mau thu mau', imaging: 'sieu am x quang xquang chup phim', pharmacy: 'nha thuoc lay thuoc nhan thuoc quay thuoc', cashier: 'thu ngan dong tien vien phi thanh toan', intake: 'tiep nhan dang ky lay so', help: 'ho tro hoi giup cong tac xa hoi', gate: 'cong chinh ra ve cong ra' };
+const FIND = { exam: 'kham noi tim mach bac si cardiology doctor heart', ecg: 'do dien tim dien tam do ecg electrocardiogram', blood: 'lay mau xet nghiem mau thu mau blood test lab', imaging: 'sieu am x quang xquang chup phim ultrasound xray x ray scan imaging', pharmacy: 'nha thuoc lay thuoc nhan thuoc quay thuoc pharmacy medicine drugs', cashier: 'thu ngan dong tien vien phi thanh toan cashier payment pay bill', intake: 'tiep nhan dang ky lay so registration register reception', help: 'ho tro hoi giup cong tac xa hoi help desk support', gate: 'cong chinh ra ve cong ra main gate exit entrance' };
 const SKIP = ['toi', 'muon', 'den', 'di', 'cho', 'phong', 'dau', 'can', 'nao', 'tim', 'duong', 'khu'];
 function find(q) {
   const all = plain(q).split(' ').filter(w => w.length > 1), t = all.filter(w => !SKIP.includes(w) || (w === 'tim' && /dien tim|tim mach/.test(plain(q)))); if (!t.length) return [];
@@ -333,7 +336,7 @@ function findList(q) {
 }
 function showFind(q) { const el = $('#qr-list'); if (el) el.innerHTML = findList(q); }
 function listen(b) {
-  const r = new SR(); r.lang = 'vi-VN'; r.interimResults = true; b.classList.add('on');
+  const r = new SR(); r.lang = L.on ? 'en-US' : 'vi-VN'; r.interimResults = true; b.classList.add('on');
   r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(' '), q = $('#q'); if (q) { q.value = t; showFind(t); } };
   r.onend = r.onerror = () => b.classList.remove('on'); r.start();
 }
@@ -487,7 +490,7 @@ const posters = () => dialog(`${QRS.length} mã QR dán tại ngã rẽ`, `<div 
 function join() {
     if (window.LKOffline) return; // Ngoại tuyến
   if (!live.room) live.join([...crypto.getRandomValues(new Uint8Array(16))].map(x => (x % 36).toString(36)).join(''), 'h');
-  dialog('Mở trên điện thoại', `<div class="join">${qrSVG(qrLink('gate', live.room))}<div class="stack"><h2 class="turn-heading">Quét bằng camera</h2><p class="distance" style="margin:0">Điện thoại của bạn hiện thành chấm xanh trên sơ đồ.</p><p class="fine">Trao đổi mã phiên, vị trí và thao tác mô phỏng qua ntfy.sh.</p></div></div>`); if (view !== 'mo-phong') go('mo-phong', true); else simbar();
+  dialog('Mở trên điện thoại', `<div class="join">${qrSVG(qrLink('gate', live.room) + (L.on ? '&lang=en' : ''))}<div class="stack"><h2 class="turn-heading">Quét bằng camera</h2><p class="distance" style="margin:0">Điện thoại của bạn hiện thành chấm xanh trên sơ đồ.</p><p class="fine">Trao đổi mã phiên, vị trí và thao tác mô phỏng qua ntfy.sh.</p></div></div>`); if (view !== 'mo-phong') go('mo-phong', true); else simbar();
 }
 
 /* ---------- Kịch bản chạy tự động ---------- */
@@ -581,7 +584,7 @@ const ACT = {
   staff: () => { S.view = 'staff'; signal(S.loc); log('Người bệnh xem mã hỗ trợ.', 'x'); },
   report: d => { S.reports.unshift({ text: d.id, at: S.loc, t: S.t }); signal(S.loc); log('Báo chỉ dẫn sai: ' + d.id.charAt(0).toLowerCase() + d.id.slice(1) + '.', 'x'); S.view = 'thanks'; },
   goto: d => { S.off = false; S.news = null; const p = cfg.place[d.id] || d.id; S.goal = { svc: d.id, place: p, label: SERVICES[d.id] ? SERVICES[d.id].label : 'Nơi bạn cần tới' }; S.view = S.loc === p ? 'arrived' : 'route'; },
-  large: () => { S.large = !S.large; }, speak: () => { S.speak = !S.speak; if (!S.speak && window.speechSynthesis) speechSynthesis.cancel(); },
+  lang: () => { L.set(!L.on); }, large: () => { S.large = !S.large; }, speak: () => { S.speak = !S.speak; if (!S.speak && window.speechSynthesis) speechSynthesis.cancel(); },
   reset: () => { tryingSlip = false; if (!patient) storyEnd(); cfgReset(patient); const loc = patient ? S.loc : null; S = { ...fresh(), loc, large: S.large, speak: S.speak }; },
   hos: d => { hos = d.id; }, law: d => { law = d.id; }, campus: d => { cam.k = +d.id; cam.a = 2; cam.b = cam.k ? 4 : 3; }, liveoff: () => { live.leave(); ACT.back(); }, cfgreset: () => cfgReset(),
   story: () => { tryingSlip = false; if (view !== 'mo-phong') go('mo-phong', true); story.i = -1; story.on = true; cfgReset(true); storyGo(0); return false; },
@@ -596,7 +599,7 @@ document.addEventListener('click', e => {
   const n = e.target.closest('[data-view]'); if (n) return go(n.dataset.view, true);
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   if (story.i >= 0 && (b.closest('#phone') || b.closest('#map'))) {
-    if (['speak','large'].includes(b.dataset.act)) { story.on=false; clearTimeout(story.timer); }
+    if (['speak','large','lang'].includes(b.dataset.act)) { story.on=false; clearTimeout(story.timer); }
     else storyEnd();
   }
   if (b.dataset.act==='nav' && S.view==='orders') { tryingSlip = false; S.ocr = null; }
